@@ -28,13 +28,6 @@ public final class Config {
      * 这样延迟加速导致的耗时会被算进计划时间里，不会结构性晚点。
      */
     public static boolean applyVehicleLengthToTimeSegments = true;
-    /**
-     * 晚点跳过的判定模式：
-     * false（默认）= 停站时决定 —— 广播之前就定下下一站停不停，报站与停站一致
-     * true = 实时计算 —— 运行中也按最新晚点量判定；如果交路开着到站广播，
-     *        可能出现「已经报了站却不停」的不一致
-     */
-    public static boolean lateSkipRealtime = false;
 
     private static volatile boolean loaded = false;
 
@@ -67,7 +60,6 @@ public final class Config {
                     defaultMaxSpeedKilometersPerHour = getDouble(properties, "default-max-speed-kmh", defaultMaxSpeedKilometersPerHour);
                     applyMaxSpeedToTimeSegments = getBoolean(properties, "apply-max-speed-to-time-segments", applyMaxSpeedToTimeSegments);
                     applyVehicleLengthToTimeSegments = getBoolean(properties, "apply-vehicle-length-to-time-segments", applyVehicleLengthToTimeSegments);
-                    lateSkipRealtime = getBoolean(properties, "late-skip-realtime", lateSkipRealtime);
                 } catch (Exception e) {
                     warn("读取 " + file.getAbsolutePath() + " 失败，使用默认配置", e);
                 }
@@ -131,7 +123,6 @@ public final class Config {
             properties.setProperty("default-max-speed-kmh", Double.toString(defaultMaxSpeedKilometersPerHour));
             properties.setProperty("apply-max-speed-to-time-segments", Boolean.toString(applyMaxSpeedToTimeSegments));
             properties.setProperty("apply-vehicle-length-to-time-segments", Boolean.toString(applyVehicleLengthToTimeSegments));
-        properties.setProperty("late-skip-realtime", Boolean.toString(lateSkipRealtime));
             // 手写一份带说明的默认配置：服务端/客户端都是服主自己改，没注释等于要他翻 README。
             // 注释是 UTF-8 中文，读取端用 Properties.load(InputStream)（ISO-8859-1）也没事 ——
             // '#' 开头的行会被整个跳过，注释内容不会被解析。

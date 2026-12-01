@@ -19,4 +19,9 @@ public interface SidingMaxSpeedAccess {
     boolean mtr4a$getMaxSpeedFollowsDeviation();
 
     void mtr4a$setMaxSpeedFollowsDeviation(boolean value);
+
+    /** 晚点跳过车站模式：0 = 传统（不跳过）、1 = 停站时决定、2 = 实时 */
+    int mtr4a$getLateSkipStationMode();
+
+    void mtr4a$setLateSkipStationMode(int mode);
 }

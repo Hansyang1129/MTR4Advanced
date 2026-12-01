@@ -93,6 +93,13 @@ public class SidingScreenMixin {
     @Unique
     private ButtonWidgetExtension mtr4a$buttonCopyToDepot;
 
+    @Unique
+    private ButtonWidgetExtension mtr4a$buttonLateSkip;
+
+    /** 晚点跳过车站模式（0 传统 / 1 停站时 / 2 实时） */
+    @Unique
+    private int mtr4a$lateSkipMode;
+
     @Inject(method = "init2", at = @At("TAIL"))
     private void mtr4a$init(CallbackInfo callbackInfo) {
         final SavedRailScreenBaseAccess access = (SavedRailScreenBaseAccess) this;
@@ -144,6 +151,22 @@ public class SidingScreenMixin {
         mtr4a$buttonCopyToDepot.setX2(MTR4A$LEFT);
         mtr4a$buttonCopyToDepot.setY2(mtr4a$row4Y(row1Y));
         ((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonCopyToDepot));
+
+        // 第 5 行：晚点跳过车站（传统 / 停站时 / 实时 三态循环）
+        if (mtr4a$buttonLateSkip == null) {
+            if (siding != null) {
+                mtr4a$lateSkipMode = ((SidingMaxSpeedAccess) (Object) siding).mtr4a$getLateSkipStationMode();
+            }
+            mtr4a$buttonLateSkip = new ButtonWidgetExtension(
+                    0, 0, MTR4A$BUTTON_WIDTH, MTR4A$ROW_HEIGHT,
+                    mtr4a$lateSkipLabel(), button -> {
+                mtr4a$lateSkipMode = (mtr4a$lateSkipMode + 1) % 3;
+                mtr4a$buttonLateSkip.setMessage2(Text.cast(mtr4a$lateSkipLabel()));
+            });
+        }
+        mtr4a$buttonLateSkip.setX2(MTR4A$LEFT);
+        mtr4a$buttonLateSkip.setY2(mtr4a$row4Y(row1Y) + MTR4A$ROW_HEIGHT + MTR4A$TOP_GAP);
+        ((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonLateSkip));
     }
 
     @Inject(method = "tick2", at = @At("TAIL"))
@@ -194,6 +217,7 @@ public class SidingScreenMixin {
         if (mtr4a$checkboxFollowDeviation != null) {
             sidingAccess.mtr4a$setMaxSpeedFollowsDeviation(mtr4a$checkboxFollowDeviation.isChecked2());
         }
+        sidingAccess.mtr4a$setLateSkipStationMode(mtr4a$lateSkipMode);
     }
 
     /**
@@ -237,6 +261,16 @@ public class SidingScreenMixin {
     @Unique
     private int mtr4a$row4Y(int row1Y) {
         return mtr4a$row3Y(row1Y) + MTR4A$ROW_HEIGHT;
+    }
+
+    /** 「晚点跳过车站」按钮文案（随三态变化） */
+    @Unique
+    private org.mtr.mapping.holder.MutableText mtr4a$lateSkipLabel() {
+        return I18n.text(mtr4a$lateSkipMode == 1
+                ? "mtr4a.gui.late_skip_station_at_stop"
+                : mtr4a$lateSkipMode == 2
+                ? "mtr4a.gui.late_skip_station_realtime"
+                : "mtr4a.gui.late_skip_station_traditional");
     }
 
     /**

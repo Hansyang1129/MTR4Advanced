@@ -1,11 +1,13 @@
 package cn.nansai.mtr4advanced.mixin;
 
 import cn.nansai.mtr4advanced.RoutePlatformRegistry;
+import cn.nansai.mtr4advanced.api.SidingMaxSpeedAccess;
 import cn.nansai.mtr4advanced.api.RoutePlatformDoorAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleExtraDataAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleSchemaAccess;
 import org.mtr.core.data.PathData;
+import org.mtr.core.data.Siding;
 import org.mtr.core.data.Vehicle;
 import org.mtr.core.data.VehicleExtraData;
 import org.mtr.core.tool.Utilities;
@@ -89,8 +91,8 @@ public abstract class VehicleDoorMixin {
 			if (deviation <= 0) {
 				return;
 			}
-			if (cn.nansai.mtr4advanced.Config.lateSkipRealtime) {
-				// 实时模式：不在停站时预判，交给 effectiveDwellMillis 在判定当下算
+			// 只有「停站时」模式（1）才在停站期间预判；传统（0）不跳过、实时（2）交给 effectiveDwellMillis
+			if (mtr4a$lateSkipMode() != 1) {
 				return;
 			}
 			final long routeId = self.vehicleExtraData.getThisRouteId();
@@ -168,7 +170,8 @@ public abstract class VehicleDoorMixin {
 			}
 			final RoutePlatformDoorAccess settings = RoutePlatformRegistry.get(((Vehicle) (Object) this).vehicleExtraData.getThisRouteId(), pathData.getSavedRailBaseId());
 			if (settings != null) {
-				if (cn.nansai.mtr4advanced.Config.lateSkipRealtime) {
+				final int mode = mtr4a$lateSkipMode();
+				if (mode == 2) {
 					// 实时模式：判定当下刷新一次晚点量再比较（广播开启时可能出现报站与停站不一致）
 					final int threshold = settings.mtr4a$getSkipLateThresholdSeconds();
 					if (threshold >= 0) {
@@ -202,6 +205,17 @@ public abstract class VehicleDoorMixin {
 		} catch (Throwable ignored) {
 		}
 		return pathData.getDwellTime();
+	}
+
+	/** 这列车所在侧线的「晚点跳过车站」模式：0 传统 / 1 停站时 / 2 实时 */
+	@Unique
+	private int mtr4a$lateSkipMode() {
+		try {
+			final Siding siding = ((VehicleAccess) (Object) this).mtr4a$getSiding();
+			return siding == null ? 0 : ((SidingMaxSpeedAccess) (Object) siding).mtr4a$getLateSkipStationMode();
+		} catch (Throwable ignored) {
+			return 0;
+		}
 	}
 
 	@Unique

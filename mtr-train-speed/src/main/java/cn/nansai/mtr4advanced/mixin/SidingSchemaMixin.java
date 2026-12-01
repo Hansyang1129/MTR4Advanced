@@ -27,6 +27,7 @@ public class SidingSchemaMixin {
             final SidingMaxSpeedAccess access = (SidingMaxSpeedAccess) (Object) this;
             writerBase.writeDouble("trainMaxSpeedKilometersPerHour", access.mtr4a$getTrainMaxSpeedKilometersPerHour());
             writerBase.writeBoolean("maxSpeedFollowsDeviation", access.mtr4a$getMaxSpeedFollowsDeviation());
+            writerBase.writeDouble("lateSkipStationMode", access.mtr4a$getLateSkipStationMode());
         }
     }
 }
