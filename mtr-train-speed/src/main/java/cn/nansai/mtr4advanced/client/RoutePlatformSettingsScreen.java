@@ -33,6 +33,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 	private static final int FIELD_WIDTH = IGui.SQUARE_SIZE * 3;
 	private static final int FIELD_GAP = 6;
 	private static final int TECH_X = NAME_WIDTH + FIELD_WIDTH * 2 + FIELD_GAP * 2;
+	private static final int DWELL_X = TECH_X + IGui.SQUARE_SIZE * 5 + FIELD_GAP + 2;
 	private static final int ROW_Y = IGui.SQUARE_SIZE * 3;
 
 	private final ObjectArrayList<Route> routes = new ObjectArrayList<>();
@@ -41,6 +42,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 	private final ObjectArrayList<TextFieldWidgetExtension> delayFields = new ObjectArrayList<>();
 	private final ObjectArrayList<TextFieldWidgetExtension> earlyFields = new ObjectArrayList<>();
 	private final ObjectArrayList<ButtonWidgetExtension> techButtons = new ObjectArrayList<>();
+	private final ObjectArrayList<TextFieldWidgetExtension> dwellFields = new ObjectArrayList<>();
 
 	public RoutePlatformSettingsScreen(Platform platform, ScreenExtension previousScreenExtension) {
 		super(previousScreenExtension);
@@ -65,6 +67,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		delayFields.clear();
 		earlyFields.clear();
 		techButtons.clear();
+		dwellFields.clear();
 		for (int i = 0; i < routes.size(); i++) {
 			final int index = i;
 			final int y = ROW_Y + i * (IGui.SQUARE_SIZE + 4);
@@ -87,9 +90,15 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			IDrawing.setPositionAndWidth(techButton, TECH_X, y, IGui.SQUARE_SIZE * 5);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(techButton));
 
+			final TextFieldWidgetExtension dwellField = new TextFieldWidgetExtension(0, 0, FIELD_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "[^-\\d]", "-1");
+			IDrawing.setPositionAndWidth(dwellField, DWELL_X, y, FIELD_WIDTH);
+			dwellField.setText2(String.valueOf(access(index).mtr4a$getDwellTimeSeconds()));
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(dwellField));
+
 			delayFields.add(delayField);
 			earlyFields.add(earlyField);
 			techButtons.add(techButton);
+			dwellFields.add(dwellField);
 		}
 	}
 
@@ -100,6 +109,9 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			field.tick2();
 		}
 		for (TextFieldWidgetExtension field : earlyFields) {
+			field.tick2();
+		}
+		for (TextFieldWidgetExtension field : dwellFields) {
 			field.tick2();
 		}
 	}
@@ -114,6 +126,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_delay"), NAME_WIDTH, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_early"), NAME_WIDTH + FIELD_WIDTH + FIELD_GAP, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_technical"), TECH_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_dwell"), DWELL_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (routes.isEmpty()) {
 			graphicsHolder.drawText(I18n.text("mtr4a.gui.no_routes"), IGui.SQUARE_SIZE, ROW_Y, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			return;
@@ -129,6 +142,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		for (int i = 0; i < routes.size(); i++) {
 			applyField(i, delayFields.get(i), true);
 			applyField(i, earlyFields.get(i), false);
+			applyDwell(i, dwellFields.get(i));
 			if (Boolean.TRUE.equals(dirty.get(i))) {
 				try {
 					org.mtr.mod.InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getInstance()).addRoute(routes.get(i))));
@@ -151,6 +165,19 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 				}
 			} else if (value != access.mtr4a$getDoorCloseEarlySeconds()) {
 				access.mtr4a$setDoorCloseEarlySeconds(value);
+				markDirty(index);
+			}
+		} catch (Throwable ignored) {
+			// 输入不是数字就保持原值
+		}
+	}
+
+	private void applyDwell(int index, TextFieldWidgetExtension field) {
+		try {
+			final int value = Math.max(-1, Math.min(3600, Integer.parseInt(field.getText2().trim())));
+			final RoutePlatformDoorAccess access = access(index);
+			if (value != access.mtr4a$getDwellTimeSeconds()) {
+				access.mtr4a$setDwellTimeSeconds(value);
 				markDirty(index);
 			}
 		} catch (Throwable ignored) {

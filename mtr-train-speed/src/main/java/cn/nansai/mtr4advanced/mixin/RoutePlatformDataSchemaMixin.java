@@ -21,6 +21,14 @@ public class RoutePlatformDataSchemaMixin {
 			writerBase.writeDouble("mtr4aDoorDelaySeconds", access.mtr4a$getDoorDelaySeconds());
 			writerBase.writeDouble("mtr4aDoorCloseEarlySeconds", access.mtr4a$getDoorCloseEarlySeconds());
 			writerBase.writeBoolean("mtr4aTechnicalStop", access.mtr4a$isTechnicalStop());
+			writerBase.writeDouble("mtr4aDwellTimeSeconds", access.mtr4a$getDwellTimeSeconds());
+		}
+	}
+
+	@Inject(method = "updateData", at = @At("HEAD"))
+	private void mtr4a$resetDwell(ReaderBase readerBase, CallbackInfo callbackInfo) {
+		if ((Object) this instanceof RoutePlatformData) {
+			((RoutePlatformDoorAccess) (Object) this).mtr4a$setDwellTimeSeconds(-1);
 		}
 	}
 
@@ -28,6 +36,7 @@ public class RoutePlatformDataSchemaMixin {
 	private void mtr4a$updateData(ReaderBase readerBase, CallbackInfo callbackInfo) {
 		if ((Object) this instanceof RoutePlatformData) {
 			final RoutePlatformDoorAccess access = (RoutePlatformDoorAccess) (Object) this;
+			readerBase.unpackDouble("mtr4aDwellTimeSeconds", value -> access.mtr4a$setDwellTimeSeconds((int) Math.round(value)));
 			readerBase.unpackDouble("mtr4aDoorDelaySeconds", value -> access.mtr4a$setDoorDelaySeconds((int) Math.round(value)));
 			readerBase.unpackDouble("mtr4aDoorCloseEarlySeconds", value -> access.mtr4a$setDoorCloseEarlySeconds((int) Math.round(value)));
 			readerBase.unpackBoolean("mtr4aTechnicalStop", access::mtr4a$setTechnicalStop);

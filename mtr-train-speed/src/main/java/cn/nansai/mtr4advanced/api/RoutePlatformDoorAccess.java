@@ -22,4 +22,9 @@ public interface RoutePlatformDoorAccess {
 	boolean mtr4a$isTechnicalStop();
 
 	void mtr4a$setTechnicalStop(boolean value);
+
+	/** 这一站的停站时间（秒）；-1 = 用默认（站台/MTR 自己的停站时间） */
+	int mtr4a$getDwellTimeSeconds();
+
+	void mtr4a$setDwellTimeSeconds(int seconds);
 }

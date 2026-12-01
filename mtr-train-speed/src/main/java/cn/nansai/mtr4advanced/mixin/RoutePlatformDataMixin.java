@@ -2,10 +2,14 @@ package cn.nansai.mtr4advanced.mixin;
 
 import cn.nansai.mtr4advanced.api.RoutePlatformDoorAccess;
 import org.mtr.core.data.RoutePlatformData;
+import org.mtr.core.serializer.ReaderBase;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** 给「交路 × 站台」加三个开关门字段（秒，0 = 原版）。 */
+/** 给「交路 × 站台」加三个开关门字段 + 停站时间（秒；停站 -1 = 默认）。 */
 @Mixin(RoutePlatformData.class)
 public class RoutePlatformDataMixin implements RoutePlatformDoorAccess {
 
@@ -17,6 +21,22 @@ public class RoutePlatformDataMixin implements RoutePlatformDoorAccess {
 
 	@Unique
 	private boolean mtr4a$technicalStop;
+
+	@Unique
+	private int mtr4a$dwellTimeSeconds = -1;
+
+	@Inject(method = "<init>(J)V", at = @At("TAIL"))
+	private void mtr4a$initDefaultDwell(long platformId, CallbackInfo callbackInfo) {
+		mtr4a$dwellTimeSeconds = -1;
+	}
+
+	@Inject(method = "<init>(Lorg/mtr/core/serializer/ReaderBase;)V", at = @At("TAIL"))
+	private void mtr4a$initDefaultDwellFromReader(ReaderBase readerBase, CallbackInfo callbackInfo) {
+		// 反序列化时没读到这个键就保持 -1（= 默认）
+		if (mtr4a$dwellTimeSeconds < -1) {
+			mtr4a$dwellTimeSeconds = -1;
+		}
+	}
 
 	@Override
 	public int mtr4a$getDoorDelaySeconds() {
@@ -46,5 +66,15 @@ public class RoutePlatformDataMixin implements RoutePlatformDoorAccess {
 	@Override
 	public void mtr4a$setTechnicalStop(boolean value) {
 		mtr4a$technicalStop = value;
+	}
+
+	@Override
+	public int mtr4a$getDwellTimeSeconds() {
+		return mtr4a$dwellTimeSeconds;
+	}
+
+	@Override
+	public void mtr4a$setDwellTimeSeconds(int seconds) {
+		mtr4a$dwellTimeSeconds = Math.max(-1, Math.min(3600, seconds));
 	}
 }
