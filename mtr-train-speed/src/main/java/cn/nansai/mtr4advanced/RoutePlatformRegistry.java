@@ -38,6 +38,11 @@ public final class RoutePlatformRegistry {
 		MAP.put(route.getId(), forPlatforms);
 	}
 
+	/** 诊断用：当前注册了多少条交路 */
+	public static synchronized int size() {
+		return MAP.size();
+	}
+
 	/** 取某一站的设置；没有则 null（= 原版行为） */
 	public static RoutePlatformDoorAccess get(long routeId, long platformId) {
 		final Long2ObjectOpenHashMap<RoutePlatformDoorAccess> forPlatforms = MAP.get(routeId);
