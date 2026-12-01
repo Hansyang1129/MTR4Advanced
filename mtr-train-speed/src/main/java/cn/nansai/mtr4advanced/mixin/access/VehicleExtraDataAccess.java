@@ -13,4 +13,11 @@ public interface VehicleExtraDataAccess {
 
 	@Invoker("closeDoors")
 	void mtr4a$invokeCloseDoors();
+
+	/** 重置停止点（车厂内清理残留状态用） */
+	@Invoker("setStoppingPoint")
+	void mtr4a$invokeSetStoppingPoint(double stoppingPoint);
+
+	@Invoker("getTotalDistance")
+	double mtr4a$invokeGetTotalDistance();
 }

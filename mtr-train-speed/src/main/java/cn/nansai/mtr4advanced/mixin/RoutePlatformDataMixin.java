@@ -25,6 +25,9 @@ public class RoutePlatformDataMixin implements RoutePlatformDoorAccess {
 	@Unique
 	private int mtr4a$dwellTimeSeconds = -1;
 
+	@Unique
+	private int mtr4a$skipLateThresholdSeconds = -1;
+
 	@Inject(method = "<init>(J)V", at = @At("TAIL"))
 	private void mtr4a$initDefaultDwell(long platformId, CallbackInfo callbackInfo) {
 		mtr4a$dwellTimeSeconds = -1;
@@ -76,5 +79,15 @@ public class RoutePlatformDataMixin implements RoutePlatformDoorAccess {
 	@Override
 	public void mtr4a$setDwellTimeSeconds(int seconds) {
 		mtr4a$dwellTimeSeconds = Math.max(-1, Math.min(3600, seconds));
+	}
+
+	@Override
+	public int mtr4a$getSkipLateThresholdSeconds() {
+		return mtr4a$skipLateThresholdSeconds;
+	}
+
+	@Override
+	public void mtr4a$setSkipLateThresholdSeconds(int seconds) {
+		mtr4a$skipLateThresholdSeconds = Math.max(-1, Math.min(3600, seconds));
 	}
 }

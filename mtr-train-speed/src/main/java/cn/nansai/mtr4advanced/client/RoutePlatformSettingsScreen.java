@@ -29,13 +29,21 @@ import org.mtr.mod.screen.MTRScreenBase;
  */
 public class RoutePlatformSettingsScreen extends MTRScreenBase {
 
-	private static final int NAME_WIDTH = IGui.SQUARE_SIZE * 8;
-	private static final int FIELD_WIDTH = IGui.SQUARE_SIZE * 3;
+	private static final int NAME_WIDTH = IGui.SQUARE_SIZE * 6;
+	private static final int FIELD_WIDTH = 46;
 	private static final int FIELD_GAP = 6;
 	private static final int TECH_X = NAME_WIDTH + FIELD_WIDTH * 2 + FIELD_GAP * 2;
-	private static final int DWELL_X = TECH_X + IGui.SQUARE_SIZE * 5 + FIELD_GAP + 2;
+	private static final int TECH_WIDTH = 76;
+	private static final int DWELL_X = TECH_X + TECH_WIDTH + FIELD_GAP + 2;
+	private static final int LATE_X = DWELL_X + FIELD_WIDTH + FIELD_GAP + 2;
+	private static final int LATE_TOGGLE_WIDTH = 30;
+	private static final int LATE_FIELD_GAP = 2;
+	private static final int LATE_FIELD_X = LATE_X + LATE_TOGGLE_WIDTH + LATE_FIELD_GAP;
+	private static final int LATE_WIDTH = 46;
 	private static final int ROW_Y = IGui.SQUARE_SIZE * 3;
 
+	private final Platform platform;
+	private final ObjectArrayList<ButtonWidgetExtension> lateButtons = new ObjectArrayList<>();
 	private final ObjectArrayList<Route> routes = new ObjectArrayList<>();
 	private final ObjectArrayList<RoutePlatformData> stops = new ObjectArrayList<>();
 	private final ObjectArrayList<Boolean> dirty = new ObjectArrayList<>();
@@ -43,9 +51,11 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 	private final ObjectArrayList<TextFieldWidgetExtension> earlyFields = new ObjectArrayList<>();
 	private final ObjectArrayList<ButtonWidgetExtension> techButtons = new ObjectArrayList<>();
 	private final ObjectArrayList<TextFieldWidgetExtension> dwellFields = new ObjectArrayList<>();
+	private final ObjectArrayList<TextFieldWidgetExtension> lateFields = new ObjectArrayList<>();
 
 	public RoutePlatformSettingsScreen(Platform platform, ScreenExtension previousScreenExtension) {
 		super(previousScreenExtension);
+		this.platform = platform;
 		final long platformId = platform.getId();
 		final MinecraftClientData data = MinecraftClientData.getDashboardInstance() == null ? MinecraftClientData.getInstance() : MinecraftClientData.getDashboardInstance();
 		for (Route route : data.routes) {
@@ -68,6 +78,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		earlyFields.clear();
 		techButtons.clear();
 		dwellFields.clear();
+		lateFields.clear();
 		for (int i = 0; i < routes.size(); i++) {
 			final int index = i;
 			final int y = ROW_Y + i * (IGui.SQUARE_SIZE + 4);
@@ -82,12 +93,12 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			earlyField.setText2(String.valueOf(access(index).mtr4a$getDoorCloseEarlySeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(earlyField));
 
-			final ButtonWidgetExtension techButton = new ButtonWidgetExtension(0, 0, IGui.SQUARE_SIZE * 5, IGui.SQUARE_SIZE, technicalText(index), button -> {
+			final ButtonWidgetExtension techButton = new ButtonWidgetExtension(0, 0, TECH_WIDTH, IGui.SQUARE_SIZE, technicalText(index), button -> {
 				access(index).mtr4a$setTechnicalStop(!access(index).mtr4a$isTechnicalStop());
 				markDirty(index);
 				techButtons.get(index).setMessage2(Text.cast(technicalText(index)));
 			});
-			IDrawing.setPositionAndWidth(techButton, TECH_X, y, IGui.SQUARE_SIZE * 5);
+			IDrawing.setPositionAndWidth(techButton, TECH_X, y, TECH_WIDTH);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(techButton));
 
 			final TextFieldWidgetExtension dwellField = new TextFieldWidgetExtension(0, 0, FIELD_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "[^-\\d]", "-1");
@@ -95,10 +106,35 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			dwellField.setText2(String.valueOf(access(index).mtr4a$getDwellTimeSeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(dwellField));
 
+			final ButtonWidgetExtension lateButton = new ButtonWidgetExtension(0, 0, LATE_TOGGLE_WIDTH, IGui.SQUARE_SIZE, lateText(index), button -> {
+				final RoutePlatformDoorAccess stopAccess = access(index);
+				final int newValue;
+				if (stopAccess.mtr4a$getSkipLateThresholdSeconds() >= 0) {
+					newValue = -1;
+				} else {
+					// 打开时默认 = 当前车站的停站时间（客户端拿不到就退回 10 秒）
+					final long dwellMillis = platform.getDwellTime();
+					newValue = dwellMillis > 0 ? (int) Math.max(1, Math.round(dwellMillis / 1000.0)) : 10;
+				}
+				stopAccess.mtr4a$setSkipLateThresholdSeconds(newValue);
+				markDirty(index);
+				lateButtons.get(index).setMessage2(Text.cast(lateText(index)));
+				lateFields.get(index).setText2(String.valueOf(newValue));
+			});
+			IDrawing.setPositionAndWidth(lateButton, LATE_X, y, LATE_TOGGLE_WIDTH);
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(lateButton));
+
+			final TextFieldWidgetExtension lateField = new TextFieldWidgetExtension(0, 0, LATE_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "[^-\\d]", "-1");
+			IDrawing.setPositionAndWidth(lateField, LATE_FIELD_X, y, LATE_WIDTH);
+			lateField.setText2(String.valueOf(access(index).mtr4a$getSkipLateThresholdSeconds()));
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(lateField));
+
 			delayFields.add(delayField);
 			earlyFields.add(earlyField);
 			techButtons.add(techButton);
 			dwellFields.add(dwellField);
+			lateFields.add(lateField);
+			lateButtons.add(lateButton);
 		}
 	}
 
@@ -114,6 +150,9 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		for (TextFieldWidgetExtension field : dwellFields) {
 			field.tick2();
 		}
+		for (TextFieldWidgetExtension field : lateFields) {
+			field.tick2();
+		}
 	}
 
 	@Override
@@ -127,6 +166,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_early"), NAME_WIDTH + FIELD_WIDTH + FIELD_GAP, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_technical"), TECH_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_dwell"), DWELL_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_skip_late"), LATE_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (routes.isEmpty()) {
 			graphicsHolder.drawText(I18n.text("mtr4a.gui.no_routes"), IGui.SQUARE_SIZE, ROW_Y, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			return;
@@ -143,6 +183,7 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			applyField(i, delayFields.get(i), true);
 			applyField(i, earlyFields.get(i), false);
 			applyDwell(i, dwellFields.get(i));
+			applyLateThreshold(i, lateFields.get(i));
 			if (Boolean.TRUE.equals(dirty.get(i))) {
 				try {
 					org.mtr.mod.InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getInstance()).addRoute(routes.get(i))));
@@ -172,6 +213,19 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		}
 	}
 
+	private void applyLateThreshold(int index, TextFieldWidgetExtension field) {
+		try {
+			final int value = Math.max(-1, Math.min(3600, Integer.parseInt(field.getText2().trim())));
+			final RoutePlatformDoorAccess access = access(index);
+			if (value != access.mtr4a$getSkipLateThresholdSeconds()) {
+				access.mtr4a$setSkipLateThresholdSeconds(value);
+				markDirty(index);
+			}
+		} catch (Throwable ignored) {
+			// 输入不是数字就保持原值
+		}
+	}
+
 	private void applyDwell(int index, TextFieldWidgetExtension field) {
 		try {
 			final int value = Math.max(-1, Math.min(3600, Integer.parseInt(field.getText2().trim())));
@@ -193,7 +247,12 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		dirty.set(index, true);
 	}
 
+	private org.mtr.mapping.holder.MutableText lateText(int index) {
+		return I18n.text(access(index).mtr4a$getSkipLateThresholdSeconds() >= 0 ? "mtr4a.gui.skip_late_on" : "mtr4a.gui.skip_late_off");
+	}
+
 	private org.mtr.mapping.holder.MutableText technicalText(int index) {
 		return I18n.text(access(index).mtr4a$isTechnicalStop() ? "mtr4a.gui.technical_stop_yes" : "mtr4a.gui.technical_stop_no");
 	}
+
 }

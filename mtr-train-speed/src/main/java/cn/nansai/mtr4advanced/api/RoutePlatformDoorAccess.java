@@ -27,4 +27,9 @@ public interface RoutePlatformDoorAccess {
 	int mtr4a$getDwellTimeSeconds();
 
 	void mtr4a$setDwellTimeSeconds(int seconds);
+
+	/** 晚点跳过阈值（秒）：-1 = 关闭；0 = 只要晚点就跳过；N = 晚点 ≥ N 秒才跳过 */
+	int mtr4a$getSkipLateThresholdSeconds();
+
+	void mtr4a$setSkipLateThresholdSeconds(int seconds);
 }

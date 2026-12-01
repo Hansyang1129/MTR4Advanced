@@ -22,6 +22,7 @@ public class RoutePlatformDataSchemaMixin {
 			writerBase.writeDouble("mtr4aDoorCloseEarlySeconds", access.mtr4a$getDoorCloseEarlySeconds());
 			writerBase.writeBoolean("mtr4aTechnicalStop", access.mtr4a$isTechnicalStop());
 			writerBase.writeDouble("mtr4aDwellTimeSeconds", access.mtr4a$getDwellTimeSeconds());
+			writerBase.writeDouble("mtr4aSkipLateThresholdSeconds", access.mtr4a$getSkipLateThresholdSeconds());
 		}
 	}
 
@@ -29,6 +30,7 @@ public class RoutePlatformDataSchemaMixin {
 	private void mtr4a$resetDwell(ReaderBase readerBase, CallbackInfo callbackInfo) {
 		if ((Object) this instanceof RoutePlatformData) {
 			((RoutePlatformDoorAccess) (Object) this).mtr4a$setDwellTimeSeconds(-1);
+			((RoutePlatformDoorAccess) (Object) this).mtr4a$setSkipLateThresholdSeconds(-1);
 		}
 	}
 
@@ -40,6 +42,7 @@ public class RoutePlatformDataSchemaMixin {
 			readerBase.unpackDouble("mtr4aDoorDelaySeconds", value -> access.mtr4a$setDoorDelaySeconds((int) Math.round(value)));
 			readerBase.unpackDouble("mtr4aDoorCloseEarlySeconds", value -> access.mtr4a$setDoorCloseEarlySeconds((int) Math.round(value)));
 			readerBase.unpackBoolean("mtr4aTechnicalStop", access::mtr4a$setTechnicalStop);
+			readerBase.unpackDouble("mtr4aSkipLateThresholdSeconds", value -> access.mtr4a$setSkipLateThresholdSeconds((int) Math.round(value)));
 		}
 	}
 }
