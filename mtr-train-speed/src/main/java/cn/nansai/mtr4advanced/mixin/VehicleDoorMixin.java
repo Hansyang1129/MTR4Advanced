@@ -1,12 +1,13 @@
 package cn.nansai.mtr4advanced.mixin;
 
 import cn.nansai.mtr4advanced.RoutePlatformRegistry;
-import cn.nansai.mtr4advanced.api.SidingMaxSpeedAccess;
+import cn.nansai.mtr4advanced.api.DepotLateSkipAccess;
 import cn.nansai.mtr4advanced.api.RoutePlatformDoorAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleExtraDataAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleSchemaAccess;
 import org.mtr.core.data.PathData;
+import org.mtr.core.data.Depot;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.Vehicle;
 import org.mtr.core.data.VehicleExtraData;
@@ -207,12 +208,13 @@ public abstract class VehicleDoorMixin {
 		return pathData.getDwellTime();
 	}
 
-	/** 这列车所在侧线的「晚点跳过车站」模式：0 传统 / 1 停站时 / 2 实时 */
+	/** 这列车所在车厂的「晚点跳过车站」模式：0 传统 / 1 停站时 / 2 实时 */
 	@Unique
 	private int mtr4a$lateSkipMode() {
 		try {
 			final Siding siding = ((VehicleAccess) (Object) this).mtr4a$getSiding();
-			return siding == null ? 0 : ((SidingMaxSpeedAccess) (Object) siding).mtr4a$getLateSkipStationMode();
+			final Depot depot = siding == null ? null : siding.area;
+			return depot == null ? 0 : ((DepotLateSkipAccess) (Object) depot).mtr4a$getLateSkipStationMode();
 		} catch (Throwable ignored) {
 			return 0;
 		}

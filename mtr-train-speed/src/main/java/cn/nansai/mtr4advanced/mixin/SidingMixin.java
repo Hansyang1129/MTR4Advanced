@@ -27,8 +27,6 @@ public class SidingMixin implements SidingMaxSpeedAccess {
     @Unique
     private boolean mtr4a$maxSpeedFollowsDeviation;
 
-    @Unique
-    private int mtr4a$lateSkipStationMode;
 
     @Override
     public double mtr4a$getTrainMaxSpeedKilometersPerHour() {
@@ -54,20 +52,9 @@ public class SidingMixin implements SidingMaxSpeedAccess {
         mtr4a$maxSpeedFollowsDeviation = value;
     }
 
-    @Override
-    public int mtr4a$getLateSkipStationMode() {
-        return Math.max(0, Math.min(2, mtr4a$lateSkipStationMode));
-    }
-
-    @Override
-    public void mtr4a$setLateSkipStationMode(int mode) {
-        mtr4a$lateSkipStationMode = Math.max(0, Math.min(2, mode));
-    }
-
     @Inject(method = "updateData", at = @At("TAIL"))
     private void mtr4a$updateData(ReaderBase readerBase, CallbackInfo callbackInfo) {
         readerBase.unpackDouble("trainMaxSpeedKilometersPerHour", value -> mtr4a$trainMaxSpeedKilometersPerHour = value);
         readerBase.unpackBoolean("maxSpeedFollowsDeviation", value -> mtr4a$maxSpeedFollowsDeviation = value);
-        readerBase.unpackDouble("lateSkipStationMode", value -> mtr4a$lateSkipStationMode = (int) Math.round(value));
     }
 }

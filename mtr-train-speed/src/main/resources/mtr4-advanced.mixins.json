@@ -8,11 +8,14 @@
     "SidingSchemaMixin",
     "SidingTimeSegmentsMixin",
     "RailMixin",
+    "DepotMixin",
+    "DepotSchemaMixin",
     "RoutePlatformDataMixin",
     "RoutePlatformDataSchemaMixin",
     "RouteSchemaMixin",
     "VehicleDoorMixin",
     "VehicleSpeedMixin",
+    "access.EditNameColorScreenBaseAccess",
     "access.RailSchemaAccess",
     "access.RoutePlatformDataSchemaAccess",
     "access.VehicleExtraDataAccess",
@@ -20,6 +23,7 @@
     "access.VehicleSchemaAccess"
   ],
   "client": [
+    "client.EditDepotScreenMixin",
     "client.PlatformScreenMixin",
     "client.RailModifierScreenMixin",
     "client.SidingScreenMixin",
