@@ -33,6 +33,11 @@ public final class RailSpeedLevels {
 		}
 	}
 
+	/** 显式设置两个原始方向限速（用于「方向」切换：双向 / 单向 A / 单向 B） */
+	public static void setExplicit(int speedLimit1, int speedLimit2) {
+		OVERRIDE.set(new int[]{speedLimit1, speedLimit2});
+	}
+
 	public static void clear() {
 		OVERRIDE.remove();
 	}

@@ -2,6 +2,7 @@ package cn.nansai.mtr4advanced.mixin.client;
 
 import cn.nansai.mtr4advanced.I18n;
 import cn.nansai.mtr4advanced.RailSpeedLevels;
+import cn.nansai.mtr4advanced.mixin.access.RailSchemaAccess;
 import org.mtr.core.data.Rail;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.mapping.holder.ClickableWidget;
@@ -25,14 +26,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 在 MTR 自己的「轨道设定」界面里加一行「限速」下拉菜单（形状 · 样式 · 半径 那个界面）。
+ * 在 MTR 自己的「轨道设定」界面里加两行东西：
  *
- * <p>点「限速 xx km/h ▾」会在下方展开 10 个原版档位（20…300 km/h），点哪个就是哪个；
- * 选完用重建 Rail 的方式提交（形状/半径/样式/单双向都保留），不重铺轨道。</p>
+ * <ul>
+ *   <li><b>限速</b>：点按钮展开 10 个原版档位（20…300），点哪个就是哪个</li>
+ *   <li><b>方向</b>：一个按钮循环 双向 → 单向 A → 单向 B</li>
+ * </ul>
  *
- * <p><b>注意</b>：所有状态都在 {@code mtr4a$init} 里惰性创建，不依赖 mixin 字段初始化器
- * （实测初始化器不会进入目标类构造器，字段会是 null）。整个 handler 包了 try/catch，
- * 出问题最多是控件不显示，不会把游戏崩掉。</p>
+ * <p>方向的定义（MTR）：单向不是独立标志位，而是「某个方向的原始限速为 0」——
+ * 双向 {L,L}、单向 A {0,L}（与原版 isOneWay 相同）、单向 B {L,0}。
+ * 只有原始字段里 0 的位置才能表达单向，所以重建 Rail 时必须显式写这两个值。</p>
  */
 @Mixin(RailModifierScreen.class)
 public class RailModifierScreenMixin {
@@ -42,6 +45,15 @@ public class RailModifierScreenMixin {
 
 	@Unique
 	private static final int MTR4A_OFFSCREEN = -1000;
+
+	@Unique
+	private static final int MTR4A_DIR_BOTH = 0;
+
+	@Unique
+	private static final int MTR4A_DIR_A = 1;
+
+	@Unique
+	private static final int MTR4A_DIR_B = 2;
 
 	@Shadow
 	private Rail rail;
@@ -53,6 +65,9 @@ public class RailModifierScreenMixin {
 	private ButtonWidgetExtension mtr4a$buttonToggle;
 
 	@Unique
+	private ButtonWidgetExtension mtr4a$buttonDirection;
+
+	@Unique
 	private ButtonWidgetExtension[] mtr4a$buttons;
 
 	@Unique
@@ -62,7 +77,13 @@ public class RailModifierScreenMixin {
 	private MutableText mtr4a$labelFixed;
 
 	@Unique
+	private MutableText mtr4a$labelDirection;
+
+	@Unique
 	private int mtr4a$selectedLevel;
+
+	@Unique
+	private int mtr4a$direction;
 
 	@Unique
 	private int mtr4a$rowY;
@@ -80,7 +101,14 @@ public class RailModifierScreenMixin {
 				return;
 			}
 			mtr4a$rowY = IGui.SQUARE_SIZE * 2 + IGui.TEXT_FIELD_PADDING;
-			mtr4a$selectedLevel = (int) Math.max(rail.getSpeedLimitKilometersPerHour(false), rail.getSpeedLimitKilometersPerHour(true));
+			final RailSchemaAccess access = (RailSchemaAccess) (Object) rail;
+			final long raw1 = access.mtr4a$getRawSpeedLimit1();
+			final long raw2 = access.mtr4a$getRawSpeedLimit2();
+			mtr4a$selectedLevel = (int) Math.max(raw1, raw2);
+			if (mtr4a$selectedLevel <= 0) {
+				mtr4a$selectedLevel = 80;
+			}
+			mtr4a$direction = raw1 == 0L && raw2 > 0L ? MTR4A_DIR_A : raw1 > 0L && raw2 == 0L ? MTR4A_DIR_B : MTR4A_DIR_BOTH;
 			if (!mtr4a$canEdit()) {
 				return;
 			}
@@ -89,7 +117,7 @@ public class RailModifierScreenMixin {
 			mtr4a$refresh();
 			mtr4a$layout();
 		} catch (Throwable throwable) {
-			System.out.println("[MTR4A] 限速控件初始化失败（不影响游戏）: " + throwable);
+			System.out.println("[MTR4A] 限速/方向控件初始化失败（不影响游戏）: " + throwable);
 		}
 	}
 
@@ -119,7 +147,6 @@ public class RailModifierScreenMixin {
 		}
 	}
 
-	/** 惰性创建全部控件（mixin 字段初始化器不可靠，必须在这里建） */
 	@Unique
 	private void mtr4a$ensure() {
 		if (mtr4a$ready) {
@@ -131,6 +158,9 @@ public class RailModifierScreenMixin {
 		if (mtr4a$labelFixed == null) {
 			mtr4a$labelFixed = I18n.text("mtr4a.gui.rail_speed_fixed");
 		}
+		if (mtr4a$labelDirection == null) {
+			mtr4a$labelDirection = I18n.text("mtr4a.gui.rail_direction");
+		}
 		if (mtr4a$buttonToggle == null) {
 			mtr4a$buttonToggle = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, mtr4a$toggleText(), button -> {
 				mtr4a$open = !mtr4a$open;
@@ -139,11 +169,26 @@ public class RailModifierScreenMixin {
 			IDrawing.setPositionAndWidth(mtr4a$buttonToggle, xStart, mtr4a$rowY, MTR4A_PANEL_WIDTH);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonToggle));
 		}
+		if (mtr4a$buttonDirection == null) {
+			mtr4a$buttonDirection = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, mtr4a$directionText(), button -> {
+				mtr4a$direction = (mtr4a$direction + 1) % 3;
+				mtr4a$refresh();
+				mtr4a$rebuild();
+			});
+			IDrawing.setPositionAndWidth(mtr4a$buttonDirection, xStart + MTR4A_PANEL_WIDTH + 4, mtr4a$rowY, MTR4A_PANEL_WIDTH);
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonDirection));
+		}
 		if (mtr4a$buttons == null) {
 			mtr4a$buttons = new ButtonWidgetExtension[RailSpeedLevels.LEVELS.length];
 			for (int i = 0; i < RailSpeedLevels.LEVELS.length; i++) {
 				final int level = RailSpeedLevels.LEVELS[i];
-				mtr4a$buttons[i] = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, TextHelper.literal(String.valueOf(level)), button -> mtr4a$apply(level));
+				mtr4a$buttons[i] = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, TextHelper.literal(String.valueOf(level)), button -> {
+					mtr4a$selectedLevel = level;
+					mtr4a$open = false;
+					mtr4a$refresh();
+					mtr4a$layout();
+					mtr4a$rebuild();
+				});
 				IDrawing.setPositionAndWidth(mtr4a$buttons[i], xStart, MTR4A_OFFSCREEN, MTR4A_PANEL_WIDTH);
 				((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttons[i]));
 			}
@@ -167,6 +212,18 @@ public class RailModifierScreenMixin {
 	}
 
 	@Unique
+	private MutableText mtr4a$directionText() {
+		switch (mtr4a$direction) {
+			case MTR4A_DIR_A:
+				return I18n.text("mtr4a.gui.rail_direction_a");
+			case MTR4A_DIR_B:
+				return I18n.text("mtr4a.gui.rail_direction_b");
+			default:
+				return I18n.text("mtr4a.gui.rail_direction_both");
+		}
+	}
+
+	@Unique
 	private void mtr4a$layout() {
 		if (mtr4a$buttonToggle != null) {
 			mtr4a$buttonToggle.setMessage2(Text.cast(mtr4a$toggleText()));
@@ -181,29 +238,40 @@ public class RailModifierScreenMixin {
 
 	@Unique
 	private void mtr4a$refresh() {
-		if (mtr4a$buttons == null) {
-			return;
+		if (mtr4a$buttonDirection != null) {
+			mtr4a$buttonDirection.setMessage2(Text.cast(mtr4a$directionText()));
 		}
-		for (int i = 0; i < mtr4a$buttons.length; i++) {
-			final int level = RailSpeedLevels.LEVELS[i];
-			mtr4a$buttons[i].setMessage2(Text.cast(TextHelper.literal(level == mtr4a$selectedLevel ? "▶ " + level : String.valueOf(level))));
+		if (mtr4a$buttons != null) {
+			for (int i = 0; i < mtr4a$buttons.length; i++) {
+				final int level = RailSpeedLevels.LEVELS[i];
+				mtr4a$buttons[i].setMessage2(Text.cast(TextHelper.literal(level == mtr4a$selectedLevel ? "▶ " + level : String.valueOf(level))));
+			}
 		}
 	}
 
+	/** 按当前的「限速 + 方向」重建这条轨道 */
 	@Unique
-	private void mtr4a$apply(int level) {
+	private void mtr4a$rebuild() {
 		try {
 			if (!mtr4a$canEdit()) {
 				return;
 			}
-			mtr4a$open = false;
-			mtr4a$selectedLevel = level;
-			mtr4a$refresh();
-			mtr4a$layout();
-
-			// 必须用原始字段判断单向：getSpeedLimitKilometersPerHour 会按 reversePositions 翻转
-			final cn.nansai.mtr4advanced.mixin.access.RailSchemaAccess access = (cn.nansai.mtr4advanced.mixin.access.RailSchemaAccess) (Object) rail;
-			RailSpeedLevels.setPreserving(access.mtr4a$getRawSpeedLimit1(), access.mtr4a$getRawSpeedLimit2(), level);
+			final int speedLimit1;
+			final int speedLimit2;
+			switch (mtr4a$direction) {
+				case MTR4A_DIR_A:
+					speedLimit1 = 0;
+					speedLimit2 = mtr4a$selectedLevel;
+					break;
+				case MTR4A_DIR_B:
+					speedLimit1 = mtr4a$selectedLevel;
+					speedLimit2 = 0;
+					break;
+				default:
+					speedLimit1 = mtr4a$selectedLevel;
+					speedLimit2 = mtr4a$selectedLevel;
+			}
+			RailSpeedLevels.setExplicit(speedLimit1, speedLimit2);
 			try {
 				final Rail newRail = Rail.copy(rail, rail.railMath.getShape(), rail.railMath.getVerticalRadius());
 				org.mtr.mod.InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getInstance()).addRail(newRail)));
@@ -211,7 +279,7 @@ public class RailModifierScreenMixin {
 				RailSpeedLevels.clear();
 			}
 		} catch (Throwable throwable) {
-			System.out.println("[MTR4A] 改限速失败（不影响游戏）: " + throwable);
+			System.out.println("[MTR4A] 改限速/方向失败（不影响游戏）: " + throwable);
 		}
 	}
 }
