@@ -36,12 +36,15 @@ MIXIN_TARGETS = {
     "cn.nansai.mtr4advanced.mixin.RoutePlatformDataSchemaMixin": "org.mtr.core.generated.data.RoutePlatformDataSchema",
     "cn.nansai.mtr4advanced.mixin.RouteSchemaMixin": "org.mtr.core.generated.data.RouteSchema",
     "cn.nansai.mtr4advanced.mixin.VehicleDoorMixin": "org.mtr.core.data.Vehicle",
+    "cn.nansai.mtr4advanced.mixin.VehicleExtraDataMixin": "org.mtr.core.data.VehicleExtraData",
+    "cn.nansai.mtr4advanced.mixin.VehicleExtraDataSchemaMixin": "org.mtr.core.generated.data.VehicleExtraDataSchema",
     "cn.nansai.mtr4advanced.mixin.access.EditNameColorScreenBaseAccess": "org.mtr.mod.screen.EditNameColorScreenBase",
     "cn.nansai.mtr4advanced.mixin.access.RailSchemaAccess": "org.mtr.core.generated.data.RailSchema",
     "cn.nansai.mtr4advanced.mixin.access.RoutePlatformDataSchemaAccess": "org.mtr.core.generated.data.RoutePlatformDataSchema",
     "cn.nansai.mtr4advanced.mixin.access.VehicleExtraDataAccess": "org.mtr.core.data.VehicleExtraData",
     "cn.nansai.mtr4advanced.mixin.client.EditDepotScreenMixin": "org.mtr.mod.screen.EditDepotScreen",
     "cn.nansai.mtr4advanced.mixin.client.PlatformScreenMixin": "org.mtr.mod.screen.PlatformScreen",
+    "cn.nansai.mtr4advanced.mixin.client.VehicleExtensionMixin": "org.mtr.mod.data.VehicleExtension",
     "cn.nansai.mtr4advanced.mixin.client.RailModifierScreenMixin": "org.mtr.mod.screen.RailModifierScreen",
     "cn.nansai.mtr4advanced.mixin.client.SidingScreenMixin": "org.mtr.mod.screen.SidingScreen",
     "cn.nansai.mtr4advanced.mixin.access.VehicleAccess": "org.mtr.core.data.Vehicle",
@@ -219,8 +222,8 @@ def main():
                 continue
             verbose = javap(args.javap, "-p", "-v", "-classpath", classes, fq)
             host_method = None
-            for raw in verbose.stdout.splitlines():
-                line = raw.strip()
+            verbose_lines = [raw.strip() for raw in verbose.stdout.splitlines()]
+            for line_index, line in enumerate(verbose_lines):
                 if line.startswith("method="):
                     method = strip_value(line.split("=", 1)[1])
                     host_method = method
@@ -250,10 +253,22 @@ def main():
                     if sites < 0:
                         continue
                     checked += 1
-                    unique = (sites == 1)
+                    # @At 里显式写了 ordinal = N 时，第 N 个调用点才是目标（0 起算）
+                    ordinal = None
+                    for look_ahead in range(line_index + 1, min(line_index + 25, len(verbose_lines))):
+                        look = verbose_lines[look_ahead]
+                        if look.startswith("target=") or look.startswith("method="):
+                            break
+                        if look.startswith("ordinal="):
+                            try:
+                                ordinal = int(strip_value(look.split("=", 1)[1]))
+                            except ValueError:
+                                ordinal = None
+                            break
+                    unique = (sites == (1 if ordinal is None else ordinal + 1))
                     ok = ok and unique
                     # owner 是被调用方法所在的类，target 只是宿主类（调用点所在的类），别混用
-                    print("  %s  调用点 %d 处（%s#%s）" % ("OK  " if unique else "WARN", sites, owner, method))
+                    print("  %s  调用点 %d 处%s（%s#%s）" % ("OK  " if unique else "WARN", sites, "" if ordinal is None else "，目标 ordinal=%d" % ordinal, owner, method))
 
     print("")
     print(("ALL OK (%d 项检查)" % checked) if ok else "有检查项没过，Mixin 运行时可能抛 InvalidInjectionException 或静默命中错误位置")

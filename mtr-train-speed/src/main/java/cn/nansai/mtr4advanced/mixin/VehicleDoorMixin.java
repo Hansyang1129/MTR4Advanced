@@ -2,6 +2,7 @@ package cn.nansai.mtr4advanced.mixin;
 
 import cn.nansai.mtr4advanced.RoutePlatformRegistry;
 import cn.nansai.mtr4advanced.api.DepotLateSkipAccess;
+import cn.nansai.mtr4advanced.api.VehicleSkipAnnounceAccess;
 import cn.nansai.mtr4advanced.api.RoutePlatformDoorAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleAccess;
 import cn.nansai.mtr4advanced.mixin.access.VehicleExtraDataAccess;
@@ -81,6 +82,7 @@ public abstract class VehicleDoorMixin {
 		mtr4a$lateSkipPlatformId = 0;
 		try {
 			final Vehicle self = (Vehicle) (Object) this;
+			mtr4a$setSkipUntil(0);
 			final VehicleAccess access = (VehicleAccess) (Object) this;
 			final ObjectImmutableList<PathData> path = self.vehicleExtraData.immutablePath;
 			if (path == null || path.isEmpty()) {
@@ -106,6 +108,7 @@ public abstract class VehicleDoorMixin {
 				if (settings != null && settings.mtr4a$getSkipLateThresholdSeconds() >= 0
 						&& deviation >= settings.mtr4a$getSkipLateThresholdSeconds() * 1000L) {
 					mtr4a$lateSkipPlatformId = pathData.getSavedRailBaseId();
+					mtr4a$setSkipUntil(pathData.getEndDistance());
 				}
 				break;
 			}
@@ -115,17 +118,25 @@ public abstract class VehicleDoorMixin {
 
 	@Redirect(method = "simulateStopped", at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/PathData;getDwellTime()J", ordinal = 0))
 	private long mtr4a$overrideDwellTime(PathData pathData) {
-		return mtr4a$effectiveDwellMillis(pathData);
+		return mtr4a$dwellMillis(pathData);
 	}
 
+	/**
+	 * MTR 计算「下一个停止点」时才走这里 —— 也就是判定「下一站停不停」的唯一时机：
+	 * 上一站发车时（startUp → setNextStoppingIndex）、以及驶过某个停止点之后（simulateMoving 里
+	 * railProgress &gt; 当前 ATO 停止点）。
+	 *
+	 * <p>进站减速 / 停站 / 出站的过程中不会再调用，所以一旦发车，下一站的决定就固定了；
+	 * 要等这站停完（或通过）之后才会判再下一站。</p>
+	 */
 	@Redirect(method = "setNextStoppingIndex", at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/PathData;getDwellTime()J"))
 	private long mtr4a$overrideDwellNextStop(PathData pathData) {
-		return mtr4a$effectiveDwellMillis(pathData);
+		return mtr4a$nextStopDwellMillis(pathData);
 	}
 
 	@Redirect(method = "simulateMoving", at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/PathData;getDwellTime()J"))
 	private long mtr4a$overrideDwellMoving(PathData pathData) {
-		return mtr4a$effectiveDwellMillis(pathData);
+		return mtr4a$dwellMillis(pathData);
 	}
 
 	@Redirect(method = "simulateStopped", at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/VehicleExtraData;openDoors()V"))
@@ -162,37 +173,123 @@ public abstract class VehicleDoorMixin {
 		}
 	}
 
-	/** 这一段的停站时间：停站时定下的跳过 → 0；否则手动覆盖值；再否则原版 */
+	/** 停站 / 行驶途中查询停站时间：只用已经定好的决定（停站时预判的结果）+ 手写覆盖值 */
 	@Unique
-	private long mtr4a$effectiveDwellMillis(PathData pathData) {
+	private long mtr4a$dwellMillis(PathData pathData) {
 		try {
 			if (mtr4a$lateSkipPlatformId != 0 && pathData.getSavedRailBaseId() == mtr4a$lateSkipPlatformId) {
 				return 0;
 			}
 			final RoutePlatformDoorAccess settings = RoutePlatformRegistry.get(((Vehicle) (Object) this).vehicleExtraData.getThisRouteId(), pathData.getSavedRailBaseId());
-			if (settings != null) {
-				final int mode = mtr4a$lateSkipMode();
-				if (mode == 2) {
-					// 实时模式：判定当下刷新一次晚点量再比较（广播开启时可能出现报站与停站不一致）
-					final int threshold = settings.mtr4a$getSkipLateThresholdSeconds();
-					if (threshold >= 0) {
-						final VehicleAccess access = (VehicleAccess) (Object) this;
-						try {
-							access.mtr4a$invokeUpdateDeviation();
-						} catch (Throwable ignored) {
-						}
-						if (access.mtr4a$getDeviation() >= threshold * 1000L) {
-							return 0;
-						}
-					}
-				}
-				if (settings.mtr4a$getDwellTimeSeconds() >= 0) {
-					return settings.mtr4a$getDwellTimeSeconds() * 1000L;
-				}
+			if (settings != null && settings.mtr4a$getDwellTimeSeconds() >= 0) {
+				return settings.mtr4a$getDwellTimeSeconds() * 1000L;
 			}
 		} catch (Throwable ignored) {
 		}
 		return pathData.getDwellTime();
+	}
+
+	/**
+	 * MTR 计算「下一个停止点」时调用（发车 / 驶过停止点之后）。
+	 * 实时模式的判定不在这里 —— 它在路上每帧通过 {@link #mtr4a$computeRealtimeStopEnd(PathData)} 进行。
+	 */
+	@Unique
+	private long mtr4a$nextStopDwellMillis(PathData pathData) {
+		return mtr4a$dwellMillis(pathData);
+	}
+
+	/** 实时模式：当前目标站是否已决定跳过（1）/ 锁定停车（2）/ 未定（0） */
+	@Unique
+	private int mtr4a$rtDecision;
+	@Unique
+	private double mtr4a$rtTargetEnd;
+
+	/**
+	 * 实时模式的核心：路上每帧计算「下一个停止点」。
+	 *
+	 * <ul>
+	 *   <li>已取消（跳过）→ 永久保持跳过，不再看晚点</li>
+	 *   <li>未取消且已进入制动对标范围 → 锁定为「停」，之后不再判</li>
+	 *   <li>否则按当下晚点量判：达到阈值 → 取消（跳过）；未达到 → 继续等（允许广播后再判）</li>
+	 * </ul>
+	 */
+	@Redirect(method = "getPathStoppingPoint", at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/PathData;getEndDistance()D", ordinal = 1))
+	private double mtr4a$computeRealtimeStopEnd(PathData pathData) {
+		try {
+			if (mtr4a$lateSkipMode() != 2) {
+				return pathData.getEndDistance();
+			}
+			final Vehicle self = (Vehicle) (Object) this;
+			final VehicleAccess access = (VehicleAccess) (Object) this;
+			if (access.mtr4a$isCurrentlyManual()) {
+				return pathData.getEndDistance();
+			}
+			final double endDistance = pathData.getEndDistance();
+			if (endDistance != mtr4a$rtTargetEnd) {
+				mtr4a$rtTargetEnd = endDistance;
+				mtr4a$rtDecision = 0;
+			}
+			if (mtr4a$rtDecision == 1) {
+				return mtr4a$nextStopEndAfter(pathData);
+			}
+			if (mtr4a$rtDecision == 2) {
+				return endDistance;
+			}
+			final double railProgress = ((VehicleSchemaAccess) self).mtr4a$getRailProgress();
+			final double speed = ((VehicleSchemaAccess) self).mtr4a$getSpeed();
+			final double deceleration = self.vehicleExtraData.getDeceleration();
+			final double brakeDistance = deceleration > 0 ? 0.5 * speed * speed / deceleration : 0;
+			if (endDistance - railProgress <= brakeDistance + 1) {
+				// 已进入制动对标范围：锁定停车
+				mtr4a$rtDecision = 2;
+				return endDistance;
+			}
+			final RoutePlatformDoorAccess settings = RoutePlatformRegistry.get(self.vehicleExtraData.getThisRouteId(), pathData.getSavedRailBaseId());
+			if (settings == null || settings.mtr4a$getSkipLateThresholdSeconds() < 0) {
+				return endDistance;
+			}
+			try {
+				access.mtr4a$invokeUpdateDeviation();
+			} catch (Throwable ignored) {
+			}
+			if (access.mtr4a$getDeviation() >= settings.mtr4a$getSkipLateThresholdSeconds() * 1000L) {
+				mtr4a$rtDecision = 1;
+				mtr4a$setSkipUntil(endDistance);
+				return mtr4a$nextStopEndAfter(pathData);
+			}
+			return endDistance;
+		} catch (Throwable ignored) {
+			return pathData.getEndDistance();
+		}
+	}
+
+	/** 跳过 pathData 之后，下一个真正要停的停站条目的 endDistance */
+	@Unique
+	private double mtr4a$nextStopEndAfter(PathData pathData) {
+		try {
+			final Vehicle self = (Vehicle) (Object) this;
+			final ObjectImmutableList<PathData> path = self.vehicleExtraData.immutablePath;
+			final long routeId = self.vehicleExtraData.getThisRouteId();
+			int startIndex = -1;
+			for (int i = 0; i < path.size(); i++) {
+				if (path.get(i) == pathData) {
+					startIndex = i;
+					break;
+				}
+			}
+			if (startIndex < 0) {
+				return ((VehicleExtraDataAccess) self.vehicleExtraData).mtr4a$invokeGetTotalDistance();
+			}
+			for (int i = startIndex + 1; i < path.size(); i++) {
+				final PathData candidate = path.get(i);
+				if (mtr4a$baseDwellMillis(candidate, routeId) > 0) {
+					return candidate.getEndDistance();
+				}
+			}
+			return ((VehicleExtraDataAccess) self.vehicleExtraData).mtr4a$invokeGetTotalDistance();
+		} catch (Throwable ignored) {
+			return pathData.getEndDistance();
+		}
 	}
 
 	/** 不考虑晚点跳过时的停站时间（用于找「下一站」） */
@@ -206,6 +303,14 @@ public abstract class VehicleDoorMixin {
 		} catch (Throwable ignored) {
 		}
 		return pathData.getDwellTime();
+	}
+
+	@Unique
+	private void mtr4a$setSkipUntil(double value) {
+		try {
+			((VehicleSkipAnnounceAccess) ((Vehicle) (Object) this).vehicleExtraData).mtr4a$setSkipUntil(value);
+		} catch (Throwable ignored) {
+		}
 	}
 
 	/** 这列车所在车厂的「晚点跳过车站」模式：0 传统 / 1 停站时 / 2 实时 */
