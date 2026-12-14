@@ -25,9 +25,4 @@ public class DepotMixin implements DepotLateSkipAccess {
 	public void mtr4a$setLateSkipStationMode(int mode) {
 		mtr4a$lateSkipStationMode = Math.max(0, Math.min(2, mode));
 	}
-
-	@Inject(method = "updateData", at = @At("TAIL"))
-	private void mtr4a$updateData(ReaderBase readerBase, CallbackInfo callbackInfo) {
-		readerBase.unpackDouble("lateSkipStationMode", value -> mtr4a$lateSkipStationMode = (int) Math.round(value));
-	}
 }

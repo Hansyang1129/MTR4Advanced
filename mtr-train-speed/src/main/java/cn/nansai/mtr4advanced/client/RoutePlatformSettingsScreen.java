@@ -29,18 +29,20 @@ import org.mtr.mod.screen.MTRScreenBase;
  */
 public class RoutePlatformSettingsScreen extends MTRScreenBase {
 
-	private static final int NAME_WIDTH = IGui.SQUARE_SIZE * 6;
 	private static final int FIELD_WIDTH = 46;
 	private static final int FIELD_GAP = 6;
-	private static final int TECH_X = NAME_WIDTH + FIELD_WIDTH * 2 + FIELD_GAP * 2;
 	private static final int TECH_WIDTH = 76;
-	private static final int DWELL_X = TECH_X + TECH_WIDTH + FIELD_GAP + 2;
-	private static final int LATE_X = DWELL_X + FIELD_WIDTH + FIELD_GAP + 2;
 	private static final int LATE_TOGGLE_WIDTH = 30;
 	private static final int LATE_FIELD_GAP = 2;
-	private static final int LATE_FIELD_X = LATE_X + LATE_TOGGLE_WIDTH + LATE_FIELD_GAP;
 	private static final int LATE_WIDTH = 46;
 	private static final int ROW_Y = IGui.SQUARE_SIZE * 3;
+
+	/** 交路名列宽度：按最长的交路名自适应（留最小/最大边界） */
+	private int nameWidth = IGui.SQUARE_SIZE * 6;
+	private int techX;
+	private int dwellX;
+	private int lateX;
+	private int lateFieldX;
 
 	private final Platform platform;
 	private final ObjectArrayList<ButtonWidgetExtension> lateButtons = new ObjectArrayList<>();
@@ -69,6 +71,20 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 				}
 			}
 		}
+		computeLayout();
+	}
+
+	/** 依据本屏所有交路名的最长文本宽度，重新计算各列起点 */
+	private void computeLayout() {
+		int longest = 0;
+		for (Route route : routes) {
+			longest = Math.max(longest, GraphicsHolder.getTextWidth(route.getName()));
+		}
+		nameWidth = Math.max(IGui.SQUARE_SIZE * 6, Math.min(longest + IGui.TEXT_PADDING * 2, IGui.SQUARE_SIZE * 13));
+		techX = nameWidth + FIELD_WIDTH * 2 + FIELD_GAP * 2;
+		dwellX = techX + TECH_WIDTH + FIELD_GAP + 2;
+		lateX = dwellX + FIELD_WIDTH + FIELD_GAP + 2;
+		lateFieldX = lateX + LATE_TOGGLE_WIDTH + LATE_FIELD_GAP;
 	}
 
 	@Override
@@ -84,12 +100,12 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 			final int y = ROW_Y + i * (IGui.SQUARE_SIZE + 4);
 
 			final TextFieldWidgetExtension delayField = new TextFieldWidgetExtension(0, 0, FIELD_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "\\D", "0");
-			IDrawing.setPositionAndWidth(delayField, NAME_WIDTH, y, FIELD_WIDTH);
+			IDrawing.setPositionAndWidth(delayField, nameWidth, y, FIELD_WIDTH);
 			delayField.setText2(String.valueOf(access(index).mtr4a$getDoorDelaySeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(delayField));
 
 			final TextFieldWidgetExtension earlyField = new TextFieldWidgetExtension(0, 0, FIELD_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "\\D", "0");
-			IDrawing.setPositionAndWidth(earlyField, NAME_WIDTH + FIELD_WIDTH + FIELD_GAP, y, FIELD_WIDTH);
+			IDrawing.setPositionAndWidth(earlyField, nameWidth + FIELD_WIDTH + FIELD_GAP, y, FIELD_WIDTH);
 			earlyField.setText2(String.valueOf(access(index).mtr4a$getDoorCloseEarlySeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(earlyField));
 
@@ -98,11 +114,11 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 				markDirty(index);
 				techButtons.get(index).setMessage2(Text.cast(technicalText(index)));
 			});
-			IDrawing.setPositionAndWidth(techButton, TECH_X, y, TECH_WIDTH);
+			IDrawing.setPositionAndWidth(techButton, techX, y, TECH_WIDTH);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(techButton));
 
 			final TextFieldWidgetExtension dwellField = new TextFieldWidgetExtension(0, 0, FIELD_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "[^-\\d]", "-1");
-			IDrawing.setPositionAndWidth(dwellField, DWELL_X, y, FIELD_WIDTH);
+			IDrawing.setPositionAndWidth(dwellField, dwellX, y, FIELD_WIDTH);
 			dwellField.setText2(String.valueOf(access(index).mtr4a$getDwellTimeSeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(dwellField));
 
@@ -121,11 +137,11 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 				lateButtons.get(index).setMessage2(Text.cast(lateText(index)));
 				lateFields.get(index).setText2(String.valueOf(newValue));
 			});
-			IDrawing.setPositionAndWidth(lateButton, LATE_X, y, LATE_TOGGLE_WIDTH);
+			IDrawing.setPositionAndWidth(lateButton, lateX, y, LATE_TOGGLE_WIDTH);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(lateButton));
 
 			final TextFieldWidgetExtension lateField = new TextFieldWidgetExtension(0, 0, LATE_WIDTH, IGui.SQUARE_SIZE, 4, TextCase.DEFAULT, "[^-\\d]", "-1");
-			IDrawing.setPositionAndWidth(lateField, LATE_FIELD_X, y, LATE_WIDTH);
+			IDrawing.setPositionAndWidth(lateField, lateFieldX, y, LATE_WIDTH);
 			lateField.setText2(String.valueOf(access(index).mtr4a$getSkipLateThresholdSeconds()));
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(lateField));
 
@@ -162,18 +178,18 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.title_platform_route_settings"), IGui.SQUARE_SIZE, IGui.SQUARE_SIZE, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_route"), IGui.TEXT_PADDING, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_delay"), NAME_WIDTH, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_early"), NAME_WIDTH + FIELD_WIDTH + FIELD_GAP, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_technical"), TECH_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_dwell"), DWELL_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_skip_late"), LATE_X, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_delay"), nameWidth, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_early"), nameWidth + FIELD_WIDTH + FIELD_GAP, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_technical"), techX, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_dwell"), dwellX, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(I18n.text("mtr4a.gui.column_skip_late"), lateX, IGui.SQUARE_SIZE * 2, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (routes.isEmpty()) {
 			graphicsHolder.drawText(I18n.text("mtr4a.gui.no_routes"), IGui.SQUARE_SIZE, ROW_Y, IGui.ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			return;
 		}
 		for (int i = 0; i < routes.size(); i++) {
 			final int y = ROW_Y + i * (IGui.SQUARE_SIZE + 4);
-			graphicsHolder.drawText(org.mtr.mapping.mapper.TextHelper.literal(routes.get(i).getName()), IGui.TEXT_PADDING, y + IGui.TEXT_PADDING, IGui.ARGB_BLACK + routes.get(i).getColor(), false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(org.mtr.mapping.mapper.TextHelper.literal(fitName(routes.get(i).getName())), IGui.TEXT_PADDING, y + IGui.TEXT_PADDING, IGui.ARGB_BLACK + routes.get(i).getColor(), false, GraphicsHolder.getDefaultLight());
 		}
 	}
 
@@ -237,6 +253,19 @@ public class RoutePlatformSettingsScreen extends MTRScreenBase {
 		} catch (Throwable ignored) {
 			// 输入不是数字就保持原值
 		}
+	}
+
+	/** 交路名太长时按像素宽度截断并加省略号，避免压到右侧输入框 */
+	private String fitName(String name) {
+		final int maxWidth = Math.max(IGui.SQUARE_SIZE * 2, nameWidth - IGui.TEXT_PADDING * 2);
+		if (GraphicsHolder.getTextWidth(name) <= maxWidth) {
+			return name;
+		}
+		String shortened = name;
+		while (shortened.length() > 1 && GraphicsHolder.getTextWidth(shortened + "…") > maxWidth) {
+			shortened = shortened.substring(0, shortened.length() - 1);
+		}
+		return shortened + "…";
 	}
 
 	private RoutePlatformDoorAccess access(int index) {

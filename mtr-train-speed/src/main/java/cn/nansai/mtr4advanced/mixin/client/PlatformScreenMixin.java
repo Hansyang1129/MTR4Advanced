@@ -30,8 +30,10 @@ public class PlatformScreenMixin {
 			}
 			final Platform platform = (Platform) savedRailBase;
 			final ButtonWidgetExtension button = new ButtonWidgetExtension(0, 0, IGui.SQUARE_SIZE * 9, IGui.SQUARE_SIZE, I18n.text("mtr4a.gui.platform_route_settings"), b -> MinecraftClient.getInstance().openScreen(new Screen(new RoutePlatformSettingsScreen(platform, (ScreenExtension) (Object) this))));
-			// 放在「途径本站台之路线」列表下面，避开停留时间的滑条与刻度
-			IDrawing.setPositionAndWidth(button, IGui.SQUARE_SIZE, IGui.SQUARE_SIZE * 6, IGui.SQUARE_SIZE * 9);
+			// 停在「停留时间」滑条和「途径本站台之路线」列表之间，靠右放，避开刻度与路线名
+			final int scaledWidth = MinecraftClient.getInstance().getWindow().getScaledWidth();
+			final int buttonWidth = Math.min(IGui.SQUARE_SIZE * 10, Math.max(IGui.SQUARE_SIZE * 7, scaledWidth / 3));
+			IDrawing.setPositionAndWidth(button, scaledWidth - buttonWidth - IGui.SQUARE_SIZE, IGui.SQUARE_SIZE * 4 - 6, buttonWidth);
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(button));
 		} catch (Throwable throwable) {
 			System.out.println("[MTR4A] 站台交路按钮初始化失败（不影响游戏）: " + throwable);

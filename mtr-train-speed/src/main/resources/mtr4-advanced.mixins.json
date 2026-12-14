@@ -18,6 +18,7 @@
     "VehicleExtraDataSchemaMixin",
     "VehicleSpeedMixin",
     "access.EditNameColorScreenBaseAccess",
+    "access.PersistentVehicleDataAccess",
     "access.RailSchemaAccess",
     "access.RoutePlatformDataSchemaAccess",
     "access.VehicleExtraDataAccess",
