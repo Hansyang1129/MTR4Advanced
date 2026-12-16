@@ -44,6 +44,7 @@ MIXIN_TARGETS = {
     "cn.nansai.mtr4advanced.mixin.access.RoutePlatformDataSchemaAccess": "org.mtr.core.generated.data.RoutePlatformDataSchema",
     "cn.nansai.mtr4advanced.mixin.access.VehicleExtraDataAccess": "org.mtr.core.data.VehicleExtraData",
     "cn.nansai.mtr4advanced.mixin.client.EditDepotScreenMixin": "org.mtr.mod.screen.EditDepotScreen",
+    "cn.nansai.mtr4advanced.mixin.client.DebugHudMixin": "org.mtr.mod.render.DrivingGuiRenderer",
     "cn.nansai.mtr4advanced.mixin.client.PlatformScreenMixin": "org.mtr.mod.screen.PlatformScreen",
     "cn.nansai.mtr4advanced.mixin.client.VehicleExtensionMixin": "org.mtr.mod.data.VehicleExtension",
     "cn.nansai.mtr4advanced.mixin.client.RailModifierScreenMixin": "org.mtr.mod.screen.RailModifierScreen",

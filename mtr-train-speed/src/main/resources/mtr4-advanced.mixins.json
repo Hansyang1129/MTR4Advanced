@@ -27,6 +27,7 @@
   ],
   "client": [
     "client.EditDepotScreenMixin",
+    "client.DebugHudMixin",
     "client.PlatformScreenMixin",
     "client.VehicleExtensionMixin",
     "client.RailModifierScreenMixin",

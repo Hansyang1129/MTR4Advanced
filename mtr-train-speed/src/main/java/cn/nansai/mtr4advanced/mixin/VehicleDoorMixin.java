@@ -47,6 +47,32 @@ public abstract class VehicleDoorMixin {
 	@Unique
 	private long mtr4a$lateSkipPlatformId;
 
+	/** 上次看到的 thisRouteId：换交路/换端时清掉一切跳站残留 */
+	@Unique
+	private long mtr4a$lastRouteId = Long.MIN_VALUE;
+
+	/** 清掉所有跳站相关状态（停站 / 车厂 / 换交路时调用） */
+	@Unique
+	private void mtr4a$resetSkipState() {
+		mtr4a$lateSkipPlatformId = 0;
+		mtr4a$rtDecision = 0;
+		mtr4a$rtTargetEnd = 0;
+		mtr4a$setSkipUntil(0);
+	}
+
+	/** 换交路 / 换端：清掉上一段交路留下的跳过状态（否则会误报「不停靠」） */
+	@Inject(method = "simulateMoving", at = @At("HEAD"))
+	private void mtr4a$onRouteChange(CallbackInfo callbackInfo) {
+		try {
+			final long routeId = ((Vehicle) (Object) this).vehicleExtraData.getThisRouteId();
+			if (routeId != mtr4a$lastRouteId) {
+				mtr4a$lastRouteId = routeId;
+				mtr4a$resetSkipState();
+			}
+		} catch (Throwable ignored) {
+		}
+	}
+
 	@Inject(method = "simulateStopped", at = @At("HEAD"))
 	private void mtr4a$captureIndex(long millisElapsed, ObjectArrayList vehiclePositions, int currentIndex, CallbackInfo callbackInfo) {
 		mtr4a$currentIndex = currentIndex;
@@ -66,6 +92,8 @@ public abstract class VehicleDoorMixin {
 	@Inject(method = "simulateInDepot", at = @At("HEAD"))
 	private void mtr4a$resetStaleStoppingPoint(CallbackInfo callbackInfo) {
 		try {
+			// 车厂里的车不应该带着上一次跑车的跳站状态
+			mtr4a$resetSkipState();
 			final Vehicle self = (Vehicle) (Object) this;
 			final VehicleSchemaAccess schema = (VehicleSchemaAccess) (Object) this;
 			final double railProgress = schema.mtr4a$getRailProgress();
@@ -82,6 +110,8 @@ public abstract class VehicleDoorMixin {
 		mtr4a$lateSkipPlatformId = 0;
 		try {
 			final Vehicle self = (Vehicle) (Object) this;
+			mtr4a$rtDecision = 0;
+			mtr4a$rtTargetEnd = 0;
 			mtr4a$setSkipUntil(0);
 			final VehicleAccess access = (VehicleAccess) (Object) this;
 			final ObjectImmutableList<PathData> path = self.vehicleExtraData.immutablePath;

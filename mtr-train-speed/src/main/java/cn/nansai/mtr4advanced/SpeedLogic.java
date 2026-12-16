@@ -41,6 +41,20 @@ public final class SpeedLogic {
         return kilometersPerHour > 0 ? kilometersPerHourToMetersPerMillisecond(kilometersPerHour) : Double.MAX_VALUE;
     }
 
+    /** 车头所在轨段（找不到返回 null） */
+    public static PathData getHeadPathData(Vehicle vehicle) {
+        if (vehicle == null || vehicle.vehicleExtraData == null) {
+            return null;
+        }
+        final ObjectImmutableList<PathData> path = vehicle.vehicleExtraData.immutablePath;
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        final double head = ((VehicleSchemaAccess) vehicle).mtr4a$getRailProgress();
+        final int index = indexOfStartDistance(path, head);
+        return index < 0 ? null : path.get(index);
+    }
+
     /** 该列车的最高时速是否跟晚点增益一起上浮 */
     public static boolean shouldFollowDeviation(Vehicle vehicle) {
         Siding siding = ((VehicleAccess) vehicle).mtr4a$getSiding();

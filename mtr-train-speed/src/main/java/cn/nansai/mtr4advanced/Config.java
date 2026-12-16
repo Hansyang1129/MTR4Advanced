@@ -28,6 +28,8 @@ public final class Config {
      * 这样延迟加速导致的耗时会被算进计划时间里，不会结构性晚点。
      */
     public static boolean applyVehicleLengthToTimeSegments = true;
+    /** 调试 HUD：右下角显示 target / railLimit / occupiedMin / cap / deviation / powerLevel */
+    public static boolean debugHud = false;
 
     private static volatile boolean loaded = false;
 
@@ -60,6 +62,7 @@ public final class Config {
                     defaultMaxSpeedKilometersPerHour = getDouble(properties, "default-max-speed-kmh", defaultMaxSpeedKilometersPerHour);
                     applyMaxSpeedToTimeSegments = getBoolean(properties, "apply-max-speed-to-time-segments", applyMaxSpeedToTimeSegments);
                     applyVehicleLengthToTimeSegments = getBoolean(properties, "apply-vehicle-length-to-time-segments", applyVehicleLengthToTimeSegments);
+                    debugHud = getBoolean(properties, "debug-hud", debugHud);
                 } catch (Exception e) {
                     warn("读取 " + file.getAbsolutePath() + " 失败，使用默认配置", e);
                 }
@@ -123,6 +126,7 @@ public final class Config {
             properties.setProperty("default-max-speed-kmh", Double.toString(defaultMaxSpeedKilometersPerHour));
             properties.setProperty("apply-max-speed-to-time-segments", Boolean.toString(applyMaxSpeedToTimeSegments));
             properties.setProperty("apply-vehicle-length-to-time-segments", Boolean.toString(applyVehicleLengthToTimeSegments));
+        properties.setProperty("debug-hud", Boolean.toString(debugHud));
             // 手写一份带说明的默认配置：服务端/客户端都是服主自己改，没注释等于要他翻 README。
             // 注释是 UTF-8 中文，读取端用 Properties.load(InputStream)（ISO-8859-1）也没事 ——
             // '#' 开头的行会被整个跳过，注释内容不会被解析。
