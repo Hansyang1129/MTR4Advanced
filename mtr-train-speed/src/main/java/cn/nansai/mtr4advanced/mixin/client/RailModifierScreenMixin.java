@@ -2,6 +2,9 @@ package cn.nansai.mtr4advanced.mixin.client;
 
 import cn.nansai.mtr4advanced.I18n;
 import cn.nansai.mtr4advanced.RailSpeedLevels;
+import cn.nansai.mtr4advanced.client.RailRouteSpeedScreen;
+import org.mtr.mapping.holder.MinecraftClient;
+import org.mtr.mapping.holder.Screen;
 import cn.nansai.mtr4advanced.mixin.access.RailSchemaAccess;
 import org.mtr.core.data.Rail;
 import org.mtr.core.operation.UpdateDataRequest;
@@ -66,6 +69,9 @@ public class RailModifierScreenMixin {
 
 	@Unique
 	private ButtonWidgetExtension mtr4a$buttonDirection;
+
+	@Unique
+	private ButtonWidgetExtension mtr4a$buttonRouteSpeed;
 
 	@Unique
 	private ButtonWidgetExtension[] mtr4a$buttons;
@@ -147,11 +153,14 @@ public class RailModifierScreenMixin {
 		}
 	}
 
+	/**
+	 * 创建控件 + 每次 init2 都重新 addChild。
+	 *
+	 * <p>Minecraft 每次进入屏幕（包括从子界面返回）都会清空并重跑 init2，
+	 * 所以「只在第一次创建时 addChild」会导致返回后按钮消失 —— 这里创建与挂载拆开。</p>
+	 */
 	@Unique
 	private void mtr4a$ensure() {
-		if (mtr4a$ready) {
-			return;
-		}
 		if (mtr4a$labelSpeed == null) {
 			mtr4a$labelSpeed = I18n.text("mtr4a.gui.rail_speed_limit");
 		}
@@ -166,18 +175,29 @@ public class RailModifierScreenMixin {
 				mtr4a$open = !mtr4a$open;
 				mtr4a$layout();
 			});
-			IDrawing.setPositionAndWidth(mtr4a$buttonToggle, xStart, mtr4a$rowY, MTR4A_PANEL_WIDTH);
-			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonToggle));
 		}
+		IDrawing.setPositionAndWidth(mtr4a$buttonToggle, xStart, mtr4a$rowY, MTR4A_PANEL_WIDTH);
+		((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonToggle));
 		if (mtr4a$buttonDirection == null) {
 			mtr4a$buttonDirection = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, mtr4a$directionText(), button -> {
 				mtr4a$direction = (mtr4a$direction + 1) % 3;
 				mtr4a$refresh();
 				mtr4a$rebuild();
 			});
-			IDrawing.setPositionAndWidth(mtr4a$buttonDirection, xStart + MTR4A_PANEL_WIDTH + 4, mtr4a$rowY, MTR4A_PANEL_WIDTH);
-			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonDirection));
 		}
+		IDrawing.setPositionAndWidth(mtr4a$buttonDirection, xStart + MTR4A_PANEL_WIDTH + 4, mtr4a$rowY, MTR4A_PANEL_WIDTH);
+		((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonDirection));
+		if (mtr4a$buttonRouteSpeed == null) {
+			mtr4a$buttonRouteSpeed = new ButtonWidgetExtension(0, 0, MTR4A_PANEL_WIDTH, IGui.SQUARE_SIZE, I18n.text("mtr4a.gui.rail_route_speed"), button -> {
+				try {
+					MinecraftClient.getInstance().openScreen(new Screen(new RailRouteSpeedScreen(rail, (ScreenExtension) (Object) this)));
+				} catch (Throwable throwable) {
+					System.out.println("[MTR4A] 打开按交路限速界面失败: " + throwable);
+				}
+			});
+		}
+		IDrawing.setPositionAndWidth(mtr4a$buttonRouteSpeed, xStart + (MTR4A_PANEL_WIDTH + 4) * 2, mtr4a$rowY, MTR4A_PANEL_WIDTH);
+		((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonRouteSpeed));
 		if (mtr4a$buttons == null) {
 			mtr4a$buttons = new ButtonWidgetExtension[RailSpeedLevels.LEVELS.length];
 			for (int i = 0; i < RailSpeedLevels.LEVELS.length; i++) {
@@ -189,10 +209,13 @@ public class RailModifierScreenMixin {
 					mtr4a$layout();
 					mtr4a$rebuild();
 				});
-				IDrawing.setPositionAndWidth(mtr4a$buttons[i], xStart, MTR4A_OFFSCREEN, MTR4A_PANEL_WIDTH);
-				((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttons[i]));
 			}
 		}
+		for (final ButtonWidgetExtension levelButton : mtr4a$buttons) {
+			IDrawing.setPositionAndWidth(levelButton, xStart, MTR4A_OFFSCREEN, MTR4A_PANEL_WIDTH);
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(levelButton));
+		}
+		mtr4a$layout();
 		mtr4a$ready = true;
 	}
 

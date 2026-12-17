@@ -8,6 +8,7 @@ import cn.nansai.mtr4advanced.mixin.access.VehicleSchemaAccess;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.MutableText;
 import org.mtr.mod.client.IDrawing;
+import org.mtr.mod.client.VehicleRidingMovement;
 import org.mtr.mod.data.VehicleExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -64,6 +65,15 @@ public class VehicleExtensionMixin {
 			if (schema.mtr4a$getSpeed() <= 0) {
 				return;
 			}
+			// 只向正在乘坐辆车的玩家播报（MTR 自己的到站播报也在 isRiding 分支内）—— 否则客户端会替所有列车播报
+			if (!VehicleRidingMovement.isRiding(vehicleId)) {
+				return;
+			}
+			// 已经到被跳过站台跟前（或越过 0.5m 容差带）时不再播报：
+			// 此时 nextStationName 已切到下一站（往往是必停站），继续播报会报错站名
+			if (railProgress > skipUntil - 1.0) {
+				return;
+			}
 			if (mtr4a$announceSeenFor == skipUntil) {
 				return;
 			}
@@ -71,7 +81,7 @@ public class VehicleExtensionMixin {
 			if (!AnnounceState.tryAnnounce(vehicleId, skipUntil)) {
 				return;
 			}
-			final String stationName = self.vehicleExtraData.getNextStationName();
+			final String stationName = mtr4a$skippedStationName(self, skipUntil);
 			if (stationName == null || stationName.isEmpty()) {
 				return;
 			}
@@ -79,5 +89,51 @@ public class VehicleExtensionMixin {
 			IDrawing.narrateOrAnnounce(text.getString(), new ObjectArrayList<>(java.util.Collections.singletonList(text)));
 		} catch (Throwable ignored) {
 		}
+	}
+
+	/**
+	 * 被跳过站台的名字：优先用 skipUntil 在路径里反查站台（skipUntil 就是该站台停站条目的 endDistance），
+	 * 查不到再退回 nextStationName。
+	 */
+	@org.spongepowered.asm.mixin.Unique
+	private static String mtr4a$skippedStationName(VehicleExtension vehicle, double skipUntil) {
+		try {
+			final org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectImmutableList<org.mtr.core.data.PathData> path = vehicle.vehicleExtraData.immutablePath;
+			if (path != null) {
+				for (int i = 0; i < path.size(); i++) {
+					final org.mtr.core.data.PathData pathData = path.get(i);
+					if (pathData.getSavedRailBaseId() != 0 && Math.abs(pathData.getEndDistance() - skipUntil) < 0.01) {
+						final org.mtr.core.data.Platform platform = mtr4a$findPlatform(pathData.getSavedRailBaseId());
+						if (platform != null && platform.area != null) {
+							final String name = platform.area.getName();
+							if (name != null && !name.isEmpty()) {
+								return name;
+							}
+						}
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return vehicle.vehicleExtraData.getNextStationName();
+	}
+
+	@org.spongepowered.asm.mixin.Unique
+	private static org.mtr.core.data.Platform mtr4a$findPlatform(long platformId) {
+		try {
+			final org.mtr.mod.client.MinecraftClientData mainData = org.mtr.mod.client.MinecraftClientData.getInstance();
+			if (mainData != null) {
+				final org.mtr.core.data.Platform platform = mainData.platformIdMap.get(platformId);
+				if (platform != null) {
+					return platform;
+				}
+			}
+			final org.mtr.mod.client.MinecraftClientData dashboardData = org.mtr.mod.client.MinecraftClientData.getDashboardInstance();
+			if (dashboardData != null) {
+				return dashboardData.platformIdMap.get(platformId);
+			}
+		} catch (Throwable ignored) {
+		}
+		return null;
 	}
 }

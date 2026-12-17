@@ -41,6 +41,27 @@ public final class SpeedLogic {
         return kilometersPerHour > 0 ? kilometersPerHourToMetersPerMillisecond(kilometersPerHour) : Double.MAX_VALUE;
     }
 
+    /**
+     * 列车当前所跑的交路 id。
+     *
+     * <p>MTR 的 VehicleExtraData 里 thisRouteId 是「即将到达站台」的交路，但每个交路首站按约定存成 null，
+     * 这时要退到 nextRouteId（下一站，属同一交路）—— 和 MTR 车头显示屏「next data」的取值一致。</p>
+     */
+    public static long getCurrentRouteId(Vehicle vehicle) {
+        if (vehicle == null || vehicle.vehicleExtraData == null) {
+            return 0;
+        }
+        final long thisRoute = vehicle.vehicleExtraData.getThisRouteId();
+        if (thisRoute != 0) {
+            return thisRoute;
+        }
+        final long nextRoute = vehicle.vehicleExtraData.getNextRouteId();
+        if (nextRoute != 0) {
+            return nextRoute;
+        }
+        return vehicle.vehicleExtraData.getPreviousRouteId();
+    }
+
     /** 车头所在轨段（找不到返回 null） */
     public static PathData getHeadPathData(Vehicle vehicle) {
         if (vehicle == null || vehicle.vehicleExtraData == null) {
@@ -91,6 +112,58 @@ public final class SpeedLogic {
     }
 
     /**
+     * 某一轨段的「有效限速」：站台/侧线/折返轨本身不可提速（MTR 的 canAccelerate=false），
+     * 按 MTR 自己的 writePathCache 规则跟随最近的「真实可提速轨道」，再套交路覆盖值。
+     * 这样站台线也会跟着相邻真实轨道的交路限速走，而不是停在 MTR 默认的 80/40。
+     */
+    public static double speedLimitForPath(List<PathData> path, int index, long routeId, boolean active) {
+        if (path == null || index < 0 || index >= path.size()) {
+            return 0;
+        }
+        final PathData pathData = path.get(index);
+        try {
+            if (pathData.getRail() != null && pathData.getRail().canAccelerate()) {
+                return RouteRailSpeedRegistry.speedLimitMetersPerMillisecond(routeId, pathData, active);
+            }
+            for (int offset = 0; offset <= Math.max(index, path.size() - index - 1); offset++) {
+                for (int sign = -1; sign <= 1; sign += 2) {
+                    final PathData other = org.mtr.core.tool.Utilities.getElement(path, index + sign * offset);
+                    if (other == null) {
+                        break;
+                    }
+                    if (other.getRail() != null && other.getRail().canAccelerate()) {
+                        return RouteRailSpeedRegistry.speedLimitMetersPerMillisecond(routeId, other, active);
+                    }
+                    if (offset == 0) {
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return RouteRailSpeedRegistry.speedLimitMetersPerMillisecond(routeId, pathData, active);
+    }
+
+    /** 车辆当前车头所在轨段的有效限速（含站台跟随相邻真实轨道规则） */
+    public static double vehicleRailLimit(Vehicle vehicle, PathData pathData, boolean active) {
+        final long routeId = getCurrentRouteId(vehicle);
+        try {
+            if (vehicle != null && vehicle.vehicleExtraData != null) {
+                final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
+                if (path != null && pathData != null) {
+                    for (int i = 0; i < path.size(); i++) {
+                        if (path.get(i) == pathData) {
+                            return speedLimitForPath(path, i, routeId, active);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return RouteRailSpeedRegistry.speedLimitMetersPerMillisecond(routeId, pathData, active);
+    }
+
+    /**
      * 列车当前占用区间 [车尾, 车头] 内的最低线路限速。
      * 车尾 = railProgress - 列车总长，车头 = railProgress（MTR 内部就是这么定义占用区间的）。
      */
@@ -104,13 +177,23 @@ public final class SpeedLogic {
         }
         final double head = ((VehicleSchemaAccess) vehicle).mtr4a$getRailProgress();
         final double tail = head - vehicle.vehicleExtraData.getTotalVehicleLength();
-        return occupiedMinimumSpeedLimit(path, tail, head, fallback);
+        return occupiedMinimumSpeedLimit(path, tail, head, fallback, getCurrentRouteId(vehicle), true);
     }
 
     /**
      * 占用区间 [tail, head] 内的最低线路限速（与具体列车无关，时刻表推算也用这个）。
      */
     public static double occupiedMinimumSpeedLimit(List<PathData> path, double tail, double head, double fallback) {
+        return occupiedMinimumSpeedLimit(path, tail, head, fallback, 0);
+    }
+
+    /** 占用区间 [tail, head] 内的最低限速（按交路套用「交路×轨道」覆盖；默认用配置值，时刻表推算用） */
+    public static double occupiedMinimumSpeedLimit(List<PathData> path, double tail, double head, double fallback, long routeId) {
+        return occupiedMinimumSpeedLimit(path, tail, head, fallback, routeId, false);
+    }
+
+    /** @param active true = 用生效中的快照（车辆运行时）；false = 用配置值（时刻表推算） */
+    public static double occupiedMinimumSpeedLimit(List<PathData> path, double tail, double head, double fallback, long routeId, boolean active) {
         if (path == null || path.isEmpty()) {
             return fallback;
         }
@@ -131,9 +214,42 @@ public final class SpeedLogic {
             if (pathData.getStartDistance() > head) {
                 break;
             }
-            result = Math.min(result, pathData.getSpeedLimitMetersPerMillisecond());
+            result = Math.min(result, speedLimitForPath(path, i, routeId, active));
         }
         return result == Double.MAX_VALUE ? fallback : result;
+    }
+
+    /**
+     * 前方更慢限速的前瞻（原版 Siding.getUpcomingSlowerSpeed 的语义，但按交路套用轨道覆盖值）。
+     * 返回 -1 表示前方没有更低限速。
+     */
+    public static double upcomingSlowerSpeed(List<PathData> path, int currentIndex, double railProgress, double currentSpeed, double deceleration, long routeId) {
+        return upcomingSlowerSpeed(path, currentIndex, railProgress, currentSpeed, deceleration, routeId, false);
+    }
+
+    /** @param active true = 用生效中的快照（车辆运行时）；false = 用配置值（时刻表推算） */
+    public static double upcomingSlowerSpeed(List<PathData> path, int currentIndex, double railProgress, double currentSpeed, double deceleration, long routeId, boolean active) {
+        final double stoppingDistance = 0.5 * currentSpeed * currentSpeed / deceleration;
+        int index = currentIndex + 1;
+        double railSpeed = -1;
+        double bestDistance = 0;
+
+        while (true) {
+            final PathData pathData = org.mtr.core.tool.Utilities.getElement(path, index);
+            if (pathData == null) {
+                return -1;
+            }
+            final double newRailSpeed = speedLimitForPath(path, index, routeId, active);
+            final double distance = pathData.getStartDistance() - railProgress;
+            if (newRailSpeed < currentSpeed && distance >= bestDistance && distance <= 0.5 * (currentSpeed * currentSpeed - newRailSpeed * newRailSpeed) / deceleration) {
+                railSpeed = newRailSpeed;
+                bestDistance = distance;
+            }
+            if (pathData.getEndDistance() >= railProgress + stoppingDistance) {
+                return railSpeed;
+            }
+            index++;
+        }
     }
 
     /**
