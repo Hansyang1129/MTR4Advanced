@@ -15,7 +15,6 @@ public class InitPacketMixin {
 	private static void mtr4a$registerPacket(CallbackInfo callbackInfo) {
 		try {
 			Init.REGISTRY.registerPacket(PacketRailSpeedSet.class, PacketRailSpeedSet::new);
-			System.out.println("[MTR4A] registered packet PacketRailSpeedSet");
 		} catch (Throwable throwable) {
 			System.out.println("[MTR4A] register rail speed packet failed: " + throwable);
 		}

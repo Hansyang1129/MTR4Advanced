@@ -72,7 +72,7 @@ public class EditDepotScreenMixin {
 			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonLateSkip));
 			if (!mtr4a$logged) {
 				mtr4a$logged = true;
-				System.out.println("[MTR4A] 车厂按钮已添加 x=" + x + " y=" + y + " 模式=" + mtr4a$lateSkipMode);
+	
 			}
 		} catch (Throwable throwable) {
 			System.out.println("[MTR4A] 车厂界面按钮初始化失败: " + throwable);

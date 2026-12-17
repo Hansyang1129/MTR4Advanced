@@ -7,7 +7,6 @@ import org.mtr.core.data.Siding;
 import org.mtr.core.data.Vehicle;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectList;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -23,9 +22,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(Vehicle.class)
 public class VehicleSpeedMixin {
 
-    @Unique
-    private static final java.util.concurrent.ConcurrentHashMap<Long, String> MTR4A_LAST_STATE = new java.util.concurrent.ConcurrentHashMap<>();
-
     @Redirect(
             method = "simulateMoving",
             at = @At(value = "INVOKE", target = "Lorg/mtr/core/data/PathData;getSpeedLimitMetersPerMillisecond()D")
@@ -34,16 +30,6 @@ public class VehicleSpeedMixin {
         final Vehicle vehicle = (Vehicle) (Object) this;
         final long routeId = SpeedLogic.getCurrentRouteId(vehicle);
         final double rawLimit = SpeedLogic.vehicleRailLimit(vehicle, pathData, true);
-        try {
-            if (RouteRailSpeedRegistry.hasActiveOverride(routeId, pathData)) {
-                final String state = routeId + "|" + RouteRailSpeedRegistry.railHexId(pathData) + "|" + Math.round(rawLimit * 3600.0);
-                final String previous = MTR4A_LAST_STATE.put(vehicle.getId(), state);
-                if (!state.equals(previous)) {
-                    System.out.println("[MTR4A] vehicle limit v=" + vehicle.getId() + " route=" + routeId + " rail=" + RouteRailSpeedRegistry.railHexId(pathData) + " kph=" + Math.round(rawLimit * 3600.0) + " target=" + Math.round(SpeedLogic.getAccelerationTarget(vehicle, rawLimit) * 3600.0));
-                }
-            }
-        } catch (Throwable ignored) {
-        }
         return SpeedLogic.getAccelerationTarget(vehicle, rawLimit);
     }
 

@@ -73,7 +73,6 @@ public class SidingTimeSegmentsMixin {
             final Depot depot = ((Siding) (Object) this).area;
             // 刷新路线：配置值此刻正式生效（运行时与时刻表同步切换）；轨道集合由 Data.sync 统一重算
             RouteRailSpeedRegistry.activateDepot(depot);
-            System.out.println("[MTR4A] route refresh activate: depot=" + (depot == null ? "null" : depot.getName()) + " routes=" + (depot == null ? 0 : depot.routes.size()));
         } catch (Throwable ignored) {
         }
     }

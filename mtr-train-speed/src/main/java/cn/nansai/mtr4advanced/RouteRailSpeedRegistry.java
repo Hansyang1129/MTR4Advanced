@@ -75,17 +75,9 @@ public final class RouteRailSpeedRegistry {
 			return;
 		}
 		try {
-			int routes = 0;
-			int entries = 0;
 			for (final Route route : depot.routes) {
 				copyRouteToActive(route);
-				routes++;
-				final HashMap<String, Integer> snapshot = ACTIVE.get(route.getId());
-				if (snapshot != null) {
-					entries += snapshot.size();
-				}
 			}
-			System.out.println("[MTR4A] active snapshot: depot=" + depot.getName() + " routes=" + routes + " entries=" + entries);
 		} catch (Throwable ignored) {
 		}
 	}

@@ -28,14 +28,7 @@ public class DataSyncMixin {
 				for (final Depot depot : simulator.depots) {
 					RouteRailAttribution.computeForDepot(depot);
 				}
-				int routesWithRails = 0;
-				for (final org.mtr.core.data.Route route : simulator.routes) {
-					final String encoded = ((cn.nansai.mtr4advanced.api.RouteRailSpeedAccess) (Object) route).mtr4a$encodeRailIds();
-					if (encoded != null && !encoded.isEmpty()) {
-						routesWithRails++;
-					}
-				}
-				System.out.println("[MTR4A] data-sync rail attribution: depots=" + simulator.depots.size() + " routesWithRails=" + routesWithRails + "/" + simulator.routes.size());
+
 			} catch (Throwable ignored) {
 			}
 		}

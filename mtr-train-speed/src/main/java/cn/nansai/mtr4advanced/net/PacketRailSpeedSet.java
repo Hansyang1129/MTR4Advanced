@@ -113,7 +113,6 @@ public final class PacketRailSpeedSet extends PacketHandler {
 			entries = parsed;
 			lastRail = rail;
 			version++;
-			System.out.println("[MTR4A] rail-speed-list rail=" + rail + " routes=" + parsed.size());
 		} catch (Throwable throwable) {
 			System.out.println("[MTR4A] rail-speed-list apply failed: " + throwable);
 		}
@@ -140,7 +139,6 @@ public final class PacketRailSpeedSet extends PacketHandler {
 					final Route route = simulator.routeIdMap.get(routeId);
 					if (route != null) {
 						((RouteRailSpeedAccess) (Object) route).mtr4a$setRailSpeedKmh(rail, kilometersPerHour);
-						System.out.println("[MTR4A] rail-speed set route=" + route.getHexId() + " rail=" + rail + " kph=" + kilometersPerHour + " (takes effect on route refresh)");
 						break;
 					}
 				}
