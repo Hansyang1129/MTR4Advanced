@@ -16,7 +16,7 @@ MTR4 Advanced —— 离线构建脚本（Windows / Linux 通用）
     python build.py                       # 自动找上级目录里的 MTR jar
     MTR_JAR=路径 python build.py          # 手动指定 MTR jar
 产物：
-    <构建目录>/dev/libs/MTR4Advanced-1.2.1.jar
+    <构建目录>/dev/libs/MTR4Advanced-1.2.2.jar
 """
 
 import glob
@@ -39,7 +39,7 @@ BUILD = os.path.join(BUILD_ROOT, "dev")
 STUB_SRC = os.path.join(BUILD, "stubs", "src")
 STUB_OUT = os.path.join(BUILD, "stubs", "classes")
 CLASSES = os.path.join(BUILD, "classes")
-OUT_JAR = os.path.join(BUILD, "libs", "MTR4Advanced-1.2.1.jar")
+OUT_JAR = os.path.join(BUILD, "libs", "MTR4Advanced-1.2.2.jar")
 
 
 def find_mtr_jar():
@@ -131,7 +131,8 @@ def main():
         f.write("package net.minecraft;\npublic class class_339 {}\n")
 
     mod_sources = collect_sources(SRC)
-    base_cp = mtr_jar + os.pathsep + MIXIN_JAR
+    modmenu_jar = os.path.join(ROOT, "libs", "modmenu-7.2.2-compileonly.jar")
+    base_cp = mtr_jar + os.pathsep + MIXIN_JAR + (os.pathsep + modmenu_jar if os.path.isfile(modmenu_jar) else "")
 
     for attempt in range(40):
         result = javac(CLASSES, mod_sources, base_cp + os.pathsep + STUB_OUT)

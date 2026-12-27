@@ -2,6 +2,7 @@ package cn.nansai.mtr4advanced.mixin.client;
 
 import cn.nansai.mtr4advanced.Config;
 import cn.nansai.mtr4advanced.SpeedLogic;
+import cn.nansai.mtr4advanced.client.DrivingAssist;
 import cn.nansai.mtr4advanced.mixin.access.VehicleAccess;
 import org.mtr.core.data.PathData;
 import org.mtr.mapping.holder.MinecraftClient;
@@ -46,11 +47,13 @@ public class DebugHudMixin {
 				mtr4a$lastVehicle = vehicle;
 			}
 			Config.load();
-			if (!Config.debugHud) {
-				return;
-			}
 			final VehicleExtension v = mtr4a$lastVehicle;
 			if (v == null || !VehicleRidingMovement.isRiding(v.getId())) {
+				return;
+			}
+			// 手动驾驶辅助：停车对标评分（不受 HUD 开关影响，自身有 hud-stopping-score 配置）
+			DrivingAssist.onFrame(v);
+			if (!Config.debugHud) {
 				return;
 			}
 			final MinecraftClient mc = MinecraftClient.getInstance();
@@ -61,14 +64,15 @@ public class DebugHudMixin {
 			final Window window = mc.getWindow();
 			final PathData head = SpeedLogic.getHeadPathData(v);
 			final double railLimit = head == null ? 0 : head.getSpeedLimitMetersPerMillisecond();
-			final double target = SpeedLogic.getAccelerationTarget(v, railLimit);
+			// target = 参考曲线此刻该跑多快（按 P/B 参考档位；只读，不影响实际行车，不含晚点增益）
+			final double target = DrivingAssist.getReferenceTargetMetersPerMillisecond(v);
 			final double occupiedMin = SpeedLogic.getOccupiedMinimumSpeedLimit(v, railLimit);
 			final double cap = SpeedLogic.getTrainMaxSpeedMetersPerMillisecond(v);
 			final long deviation = ((VehicleAccess) (Object) v).mtr4a$getDeviation();
 			final int power = v.vehicleExtraData.getPowerLevel();
 
 			final String[] lines = {
-					"target      " + kmh(target),
+					"target P" + Config.hudPowerNotch + "B" + Config.hudBrakeNotch + " " + kmh(target),
 					"railLimit   " + kmh(railLimit),
 					"occupiedMin " + kmh(occupiedMin),
 					"cap         " + (cap == Double.MAX_VALUE ? "unlimited" : kmh(cap)),

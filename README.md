@@ -5,7 +5,7 @@
 > 它修正了 MTR 的列车限速行为（整列车通过才允许提速），并补上 MTR 缺少的运营细节：
 > **改轨道限速、改轨道方向、按交路设置站台的开关门与停站时间**。
 
-Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric & Forge · 客户端 + 服务端 · MIT
+Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric & Forge · 客户端 + 服务端 · MITNC-1.1
 
 - 📦 **下载**：[GitHub Releases](https://github.com/Hansyang1129/MTR4Advanced/releases)（每个版本 10 个 jar；旧版本归档在 [`releases/`](releases/)）
 - 📖 **文档**：[`mtr-train-speed/wiki/`](mtr-train-speed/wiki/Home.md) —— 快速开始 · 工作原理 · 配置参考 · 构建与工具 · 常见问题 · 变更日志
@@ -32,6 +32,7 @@ Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric & Forge · 客户
 | 站台 | **按交路设置停站时间**：`-1` 默认 / `0` 通过不停车 / `≥1` 秒 | 同上 | 1.1.3 |
 | 站台 | **晚点跳过车站**：晚点超过阈值时该站通过不停车；判定时机在车厂界面选（传统 / 停站时 / 实时） | 站台页设阈值 + 车厂界面三态按钮 | 1.1.5 |
 | 轨道 | **同一轨道按交路限速**：只列出经过该轨道的交路，可给某交路在这根轨道上单独限速（刷新路线时生效，含站台线） | 刷子界面 →「按交路限速」 | 1.2.1 |
+| HUD | **手动驾驶辅助 HUD**：target 参考值（按 P/B 参考档位）、railLimit / occupiedMin / cap / deviation / power；YMTR 风格停车对标评分 | ModMenu 设置 / `debug-hud` 等配置 | 1.2.2 |
 | 调试 | **调试 HUD**：右下角显示 target / railLimit / occupiedMin / cap / deviation / powerLevel | 配置 `debug-hud=true` | 1.2.0 |
 
 全部站台相关设置的粒度都是 **交路 × 站台** —— 同一个站台被多条交路使用时互不影响。
@@ -134,4 +135,6 @@ python tools/check_targets.py --jar <MTR jar> --classes <编译输出目录>   #
 
 ## 许可
 
-MIT。MTR 与本模组无隶属关系；本仓库**不包含** MTR 本体。
+从 1.2.2 起为 **MITNC-1.1（MIT + No Capture License）**，见 [LICENSE](LICENSE)；1.2.1 及更早版本仍为 MIT。MTR 与本模组无隶属关系；本仓库**不包含** MTR 本体。
+
+停车对标评分与参考速度的思路参考了 YMTR（Yomi's Minecraft Transit Railway，作者 Yomi_307，经作者同意）。

@@ -38,7 +38,7 @@ RES = os.path.join(ROOT, "src", "main", "resources")
 BUILD_ROOT = os.environ.get("MTR4A_BUILD_DIR", r"D:\wrkspce\_mtr4a-build")
 BUILD = os.path.join(BUILD_ROOT, "release")
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 MOD_NAME = "MTR4 Advanced"
 MOD_AUTHOR = "nansai"
 MOD_DESCRIPTION = "MTR 附属模组：现实的列车限速控制（提速由车尾通过控制、减速由车头前瞻制动）、侧线「列车最高时速」上限，以及按列车长度推算的侧线时刻表。"
@@ -141,7 +141,8 @@ def compile_against(mtr_jar, work):
     write_stub(stub_src, "net.minecraft.client.gui.components.AbstractWidget", "net.minecraft.class_339")
 
     sources = collect_sources(SRC)
-    base_cp = mtr_jar + os.pathsep + MIXIN_JAR
+    modmenu_jar = os.path.join(ROOT, "libs", "modmenu-7.2.2-compileonly.jar")
+    base_cp = mtr_jar + os.pathsep + MIXIN_JAR + (os.pathsep + modmenu_jar if os.path.isfile(modmenu_jar) else "")
     result = None
     for attempt in range(40):
         result = javac(classes, sources, base_cp + os.pathsep + stub_out)
@@ -167,9 +168,11 @@ def write_fabric_metadata(res_dir, mc):
         "name": MOD_NAME,
         "description": MOD_DESCRIPTION,
         "authors": [MOD_AUTHOR],
-        "license": "MIT",
+        "license": "MITNC-1.1",
         "environment": "*",
-        "entrypoints": {},
+        "entrypoints": {
+            "modmenu": ["cn.nansai.mtr4advanced.client.ModMenuIntegration"],
+        },
         "mixins": [MIXIN_CONFIG],
         "depends": {
             "minecraft": mc,
@@ -187,7 +190,7 @@ def write_forge_metadata(res_dir, mc):
     os.makedirs(meta_dir, exist_ok=True)
     toml = """modLoader = "javafml"
 loaderVersion = "%s"
-license = "MIT"
+license = "MITNC-1.1"
 
 [[mods]]
 modId = "%s"

@@ -12,7 +12,7 @@
 | 环境 | 客户端 + 服务端都要装（`environment: "*"`） |
 | 前置 | 对应 MC 版本 + 加载器 + **MTR 4.0.4 / 4.0.5**（同版本同加载器） |
 | 硬冲突 | 无（1.0.4 起解除 4.0.5 版本锁；仅要求 MTR `>=4.0.4`） |
-| 许可 | MIT |
+| 许可 | MITNC-1.1（1.2.1 及更早为 MIT） |
 | 发布产物 | `releases/1.1.0/MTR4Advanced-1.1.0-<MC版本><Fabric\|Forge>.jar`（一个模组版本一个文件夹） |
 
 ---
@@ -143,4 +143,4 @@ src/main/resources/mtr4-advanced.mixins.json  Mixin 配置（区分通用 / 仅�
 
 ## 许可
 
-MIT。见仓库根的 [LICENSE](../LICENSE)。
+从 1.2.2 起为 **MITNC-1.1（MIT + No Capture License）**，见仓库根的 [LICENSE](../LICENSE)（1.2.1 及更早为 MIT）。
