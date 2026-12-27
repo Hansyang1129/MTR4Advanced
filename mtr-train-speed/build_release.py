@@ -124,8 +124,11 @@ def write_stub(stub_src, fqn, parent):
         f.write(body)
 
 
-def compile_against(mtr_jar, work):
-    """编译本模组，迭代补齐 net.minecraft stub（与 build.py 同一套办法）。"""
+def compile_against(mtr_jar, work, loader="fabric"):
+    """编译本模组，迭代补齐 net.minecraft stub（与 build.py 同一套办法）。
+
+    Forge 目标不编译 ModMenuIntegration.java（ModMenu 仅 Fabric，其 API 类型名也不同）。
+    """
     stub_src = os.path.join(work, "stubs", "src")
     stub_out = os.path.join(work, "stubs", "classes")
     classes = os.path.join(work, "classes")
@@ -141,6 +144,8 @@ def compile_against(mtr_jar, work):
     write_stub(stub_src, "net.minecraft.client.gui.components.AbstractWidget", "net.minecraft.class_339")
 
     sources = collect_sources(SRC)
+    if loader != "fabric":
+        sources = [s for s in sources if os.path.basename(s) != "ModMenuIntegration.java"]
     modmenu_jar = os.path.join(ROOT, "libs", "modmenu-7.2.2-compileonly.jar")
     base_cp = mtr_jar + os.pathsep + MIXIN_JAR + (os.pathsep + modmenu_jar if os.path.isfile(modmenu_jar) else "")
     result = None
@@ -300,7 +305,7 @@ def main():
         else:
             write_forge_metadata(res_dir, mc)
 
-        classes, rounds, stubs, error = compile_against(mtr_jar, work)
+        classes, rounds, stubs, error = compile_against(mtr_jar, work, loader)
         if classes is None:
             print("[%s] 编译失败：\n%s" % (label, error))
             results.append((mc, loader, "COMPILE-FAIL", None))
