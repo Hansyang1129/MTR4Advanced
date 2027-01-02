@@ -1,6 +1,7 @@
 package cn.nansai.mtr4advanced.mixin;
 
 import cn.nansai.mtr4advanced.api.DepotLateSkipAccess;
+import cn.nansai.mtr4advanced.api.DepotRepeatAccess;
 import org.mtr.core.data.Depot;
 import org.mtr.core.generated.data.DepotSchema;
 import org.mtr.core.serializer.ReaderBase;
@@ -26,6 +27,11 @@ public class DepotSchemaMixin {
 	private void mtr4a$updateData(ReaderBase readerBase, CallbackInfo callbackInfo) {
 		if ((Object) this instanceof Depot) {
 			readerBase.unpackDouble("lateSkipStationMode", value -> ((DepotLateSkipAccess) (Object) this).mtr4a$setLateSkipStationMode((int) Math.round(value)));
+			readerBase.unpackDouble("mtr4aRepeatMode", value -> ((DepotRepeatAccess) (Object) this).mtr4a$setRepeatMode((int) Math.round(value)));
+			readerBase.unpackDouble("mtr4aRepeatCount", value -> ((DepotRepeatAccess) (Object) this).mtr4a$setRepeatCount((int) Math.round(value)));
+			readerBase.unpackDouble("mtr4aRepeatEndMinute", value -> ((DepotRepeatAccess) (Object) this).mtr4a$setRepeatEndMinute((int) Math.round(value)));
+			readerBase.unpackDouble("mtr4aRepeatAccumulateDelay", value -> ((DepotRepeatAccess) (Object) this).mtr4a$setRepeatAccumulateDelay(value != 0));
+			readerBase.unpackDouble("mtr4aRepeatHeadwaySeconds", value -> ((DepotRepeatAccess) (Object) this).mtr4a$setRepeatHeadwaySeconds((int) Math.round(value)));
 		}
 	}
 
@@ -33,6 +39,12 @@ public class DepotSchemaMixin {
 	private void mtr4a$serializeData(WriterBase writerBase, CallbackInfo callbackInfo) {
 		if ((Object) this instanceof Depot) {
 			writerBase.writeDouble("lateSkipStationMode", ((DepotLateSkipAccess) (Object) this).mtr4a$getLateSkipStationMode());
+			final DepotRepeatAccess repeat = (DepotRepeatAccess) (Object) this;
+			writerBase.writeDouble("mtr4aRepeatMode", repeat.mtr4a$getRepeatMode());
+			writerBase.writeDouble("mtr4aRepeatCount", repeat.mtr4a$getRepeatCount());
+			writerBase.writeDouble("mtr4aRepeatEndMinute", repeat.mtr4a$getRepeatEndMinute());
+			writerBase.writeDouble("mtr4aRepeatAccumulateDelay", repeat.mtr4a$isRepeatAccumulateDelay() ? 1 : 0);
+			writerBase.writeDouble("mtr4aRepeatHeadwaySeconds", repeat.mtr4a$getRepeatHeadwaySeconds());
 		}
 	}
 }

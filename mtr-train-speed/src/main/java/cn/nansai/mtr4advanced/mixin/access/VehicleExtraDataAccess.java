@@ -20,4 +20,10 @@ public interface VehicleExtraDataAccess {
 
 	@Invoker("getTotalDistance")
 	double mtr4a$invokeGetTotalDistance();
+
+	@Invoker("getRepeatIndex2")
+	int mtr4a$invokeGetRepeatIndex2();
+
+	@Invoker("getDefaultPosition")
+	double mtr4a$invokeGetDefaultPosition();
 }

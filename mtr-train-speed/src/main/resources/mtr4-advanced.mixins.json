@@ -21,6 +21,7 @@
     "VehicleExtraDataMixin",
     "VehicleExtraDataSchemaMixin",
     "VehicleSpeedMixin",
+    "VehicleRepeatMixin",
     "access.MainAccess",
     "access.EditNameColorScreenBaseAccess",
     "access.PersistentVehicleDataAccess",

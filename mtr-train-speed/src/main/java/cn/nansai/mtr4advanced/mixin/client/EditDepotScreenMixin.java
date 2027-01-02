@@ -7,8 +7,12 @@ import org.mtr.core.data.Depot;
 import org.mtr.core.data.NameColorDataBase;
 import org.mtr.mapping.holder.ClickableWidget;
 import org.mtr.mapping.holder.MinecraftClient;
+import org.mtr.mapping.holder.Screen;
 import org.mtr.mapping.holder.Text;
+import cn.nansai.mtr4advanced.client.DepotRepeatSettingsScreen;
 import org.mtr.mapping.mapper.ButtonWidgetExtension;
+import org.mtr.mod.client.IDrawing;
+import org.mtr.mod.data.IGui;
 import org.mtr.mapping.mapper.ScreenExtension;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -37,6 +41,9 @@ public class EditDepotScreenMixin {
 	private ButtonWidgetExtension mtr4a$buttonLateSkip;
 
 	@Unique
+	private ButtonWidgetExtension mtr4a$buttonRepeatSettings;
+
+	@Unique
 	private int mtr4a$lateSkipMode;
 
 	@Unique
@@ -50,6 +57,19 @@ public class EditDepotScreenMixin {
 				return;
 			}
 			final Depot depot = (Depot) data;
+			// 去掉「永久」字样：现在是「重复车场指令」（下面还有 设置…）
+			checkboxRepeatIndefinitely.setMessage2(Text.cast(I18n.text("mtr4a.gui.repeat_instructions")));
+			if (mtr4a$buttonRepeatSettings == null) {
+				mtr4a$buttonRepeatSettings = new ButtonWidgetExtension(0, 0, 80, 20, I18n.text("mtr4a.gui.repeat_settings"), button -> MinecraftClient.getInstance().openScreen(new Screen(new DepotRepeatSettingsScreen(depot, (ScreenExtension) (Object) this))));
+			}
+			final int scaledWidthForBtn = MinecraftClient.getInstance().getWindow().getScaledWidth();
+			final int rightAreaX = scaledWidthForBtn * 3 / 4;
+			final int rightAreaW = scaledWidthForBtn - rightAreaX;
+			if (checkboxRepeatIndefinitely != null) {
+				checkboxRepeatIndefinitely.setWidth2(Math.max(80, rightAreaW - 86));
+			}
+			IDrawing.setPositionAndWidth(mtr4a$buttonRepeatSettings, scaledWidthForBtn - 84, checkboxRepeatIndefinitely == null ? 80 : checkboxRepeatIndefinitely.getY2(), 84);
+			((ScreenExtension) (Object) this).addChild(new ClickableWidget(mtr4a$buttonRepeatSettings));
 			if (mtr4a$buttonLateSkip == null) {
 				mtr4a$lateSkipMode = ((DepotLateSkipAccess) (Object) depot).mtr4a$getLateSkipStationMode();
 				mtr4a$buttonLateSkip = new ButtonWidgetExtension(0, 0, 160, 20, mtr4a$lateSkipLabel(), button -> {
@@ -65,7 +85,7 @@ public class EditDepotScreenMixin {
 					: checkboxRepeatIndefinitely.getY2();
 			final int width = Math.max(140, scaledWidth / 4);
 			final int x = scaledWidth - width;
-			final int y = rowY;
+			final int y = rowY + IGui.SQUARE_SIZE + 4; // 下面一行，避开「设置…」按钮
 			mtr4a$buttonLateSkip.setWidth2(width);
 			mtr4a$buttonLateSkip.setX2(x);
 			mtr4a$buttonLateSkip.setY2(y);

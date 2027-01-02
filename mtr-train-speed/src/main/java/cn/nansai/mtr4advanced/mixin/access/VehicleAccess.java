@@ -37,4 +37,17 @@ public interface VehicleAccess {
     /** 重新计算晚点量（MTR 自己的算法），用于「晚点跳过」在判定当下拿到最新值 */
     @Invoker("updateDeviation")
     void mtr4a$invokeUpdateDeviation();
+
+    /** 把车送回侧线（原版非重复线路跑到终点时的行为） */
+    @Invoker("simulateInDepot")
+    void mtr4a$invokeSimulateInDepot();
+
+    @Invoker("getTimeAlongRoute")
+    long mtr4a$invokeGetTimeAlongRoute(double railProgress);
+
+    @Accessor("sidingDepartureTime")
+    void mtr4a$setSidingDepartureTime(long value);
+
+    @Accessor("data")
+    org.mtr.core.data.Data mtr4a$getData();
 }
